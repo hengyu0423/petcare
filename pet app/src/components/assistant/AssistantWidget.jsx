@@ -394,7 +394,7 @@ function FoodPhotoCard({ photo }) {
     <div className={`mt-1.5 w-[85%] rounded-2xl border p-3 text-sm ${v.box}`}>
       <div className="flex items-start gap-2">
         <div className="flex-1 min-w-0">
-          <p className="text-[11px] text-ink-mute">
+          <p className="text-xs text-ink-mute">
             {photo.petName && photo.checked ? `針對 ${photo.petName}` : '照片辨識'}
           </p>
           <p className="font-semibold text-pine-900 break-words">{photo.name}</p>
@@ -429,7 +429,7 @@ function FoodPhotoCard({ photo }) {
         </ul>
       )}
 
-      <p className="mt-2 text-[10px] text-ink-faint">
+      <p className="mt-2 text-xs text-ink-mute">
         辨識結果可能有誤，請自行確認食物與成分
       </p>
     </div>
@@ -477,7 +477,7 @@ function FeedingCard({ action, status, error, onConfirm, onCancel }) {
         <p className="mt-2 text-xs font-medium text-pine-700">已記錄 ✓</p>
       )}
       {status === 'cancelled' && (
-        <p className="mt-2 text-xs text-ink-faint">已取消</p>
+        <p className="mt-2 text-xs text-ink-mute">已取消</p>
       )}
 
       {!closed && (
@@ -1152,7 +1152,7 @@ export default function AssistantWidget() {
 
               <div className="flex-1 min-w-0">
                 <p className="text-sm font-bold text-pine-900">PawCare 小助理</p>
-                <p className="text-[11px] text-ink-soft truncate">
+                <p className="text-xs text-ink-soft truncate">
                   {pets.length > 1 && activePet
                     ? `與「${activePet.name}」的對話`
                     : '問我怎麼使用，或寵物照護小問題'}
@@ -1415,7 +1415,7 @@ export default function AssistantWidget() {
                 )}
               </div>
 
-              <p className="text-[10px] text-ink-soft/70 text-center mt-2">
+              <p className="text-xs text-ink-soft text-center mt-2">
                 AI 回答僅供參考，寵物健康問題請諮詢獸醫
               </p>
             </form>

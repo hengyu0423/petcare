@@ -46,7 +46,7 @@ export default function LoginPage() {
           {/* ===== 右側：登入表單 ===== */}
           <div className="px-6 py-7 sm:px-10 lg:py-12 flex flex-col justify-center">
             <div className="max-w-sm w-full mx-auto lg:mx-0">
-              <p className="font-brand text-[11px] font-bold tracking-[0.2em] text-honey-deep">
+              <p className="font-brand text-xs font-bold tracking-[0.2em] text-honey-deep">
                 WELCOME BACK
               </p>
               <h2 className="font-brand mt-1.5 text-2xl sm:text-3xl font-extrabold tracking-tight text-pine-900">

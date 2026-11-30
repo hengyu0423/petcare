@@ -9,7 +9,7 @@ export default function NumberedLinks({ title, items }) {
         {items.map((it, i) => (
           <li key={it.to}>
             <Link to={it.to} className="group flex items-center gap-4 py-3.5">
-              <span className="w-6 shrink-0 font-mono text-[11px] font-bold tabular-nums text-ink-faint transition-colors group-hover:text-honey-deep">
+              <span className="w-6 shrink-0 font-mono text-xs font-bold tabular-nums text-ink-mute transition-colors group-hover:text-honey-deep">
                 {String(i + 1).padStart(2, '0')}
               </span>
               <span className="min-w-0 flex-1">
@@ -19,7 +19,7 @@ export default function NumberedLinks({ title, items }) {
               <svg
                 width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor"
                 strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"
-                className="shrink-0 text-ink-faint transition-all group-hover:translate-x-1 group-hover:text-pine-900"
+                className="shrink-0 text-ink-mute transition-all group-hover:translate-x-1 group-hover:text-pine-900"
               >
                 <path d="M5 12h14M13 6l6 6-6 6" />
               </svg>

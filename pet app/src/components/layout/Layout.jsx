@@ -1,9 +1,12 @@
-import { useEffect, useState } from 'react'
-import { Outlet, NavLink, useNavigate } from 'react-router-dom'
+import { lazy, Suspense, useEffect, useState } from 'react'
+import { Outlet, NavLink, useLocation, useNavigate } from 'react-router-dom'
 import { useAuthStore } from '../../store/authStore'
 import NotificationBell from '../notifications/NotificationBell'
-import AssistantWidget from '../assistant/AssistantWidget'
+import RouteBoundary from '../ui/RouteBoundary'
 import MascotCat from '../brand/MascotCat'
+
+// AI 小助手（約 1,300 行）不是首屏需要的，延後載入；沒載入好前就先不顯示
+const AssistantWidget = lazy(() => import('../assistant/AssistantWidget'))
 
 /* 自繪單色描邊圖示（stroke = currentColor），與首頁同一套線條語言 */
 const Icon = {
@@ -108,7 +111,7 @@ function Logo({ onClick }) {
         <span className="font-brand block text-[17px] font-extrabold leading-none text-pine-900">
           PawCare
         </span>
-        <span className="mt-1 block text-[10px] font-medium leading-none text-ink-soft">
+        <span className="mt-1 block text-xs font-medium leading-none text-ink-soft">
           毛孩的日常照護
         </span>
       </span>
@@ -119,6 +122,7 @@ function Logo({ onClick }) {
 export default function Layout() {
   const { user, logout } = useAuthStore()
   const navigate = useNavigate()
+  const { pathname } = useLocation()
   const [open, setOpen] = useState(false) // 手機側邊欄開關（電腦版無作用）
 
   const close = () => setOpen(false)
@@ -199,14 +203,14 @@ export default function Layout() {
             </div>
             <div className="min-w-0 flex-1">
               <p className="truncate text-[13px] font-bold text-pine-900">{user?.name}</p>
-              <p className="truncate text-[11px] text-ink-soft">{user?.email}</p>
+              <p className="truncate text-xs text-ink-soft">{user?.email}</p>
             </div>
           </div>
         </div>
 
         {/* 導覽 */}
         <nav className="mt-4 flex-1 space-y-0.5 overflow-y-auto px-3 pb-2">
-          <p className="kicker mb-2 px-2 text-[10px]! text-ink-soft/70!">主要功能</p>
+          <p className="kicker mb-2 px-2 text-xs! text-ink-soft!">主要功能</p>
           {NAV_ITEMS.map(item => (
             <NavLink key={item.to} to={item.to} onClick={close} className={linkCls}>
               {({ isActive }) => (
@@ -253,12 +257,16 @@ export default function Layout() {
         </header>
 
         <main className="legacy-skin paw-soft-dots flex-1 overflow-auto">
-          <Outlet />
+          <RouteBoundary resetKey={pathname}>
+            <Outlet />
+          </RouteBoundary>
         </main>
       </div>
 
       {/* 右下角 AI 小助理（健康諮詢頁除外） */}
-      <AssistantWidget />
+      <Suspense fallback={null}>
+        <AssistantWidget />
+      </Suspense>
 
     </div>
   )

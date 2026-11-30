@@ -61,7 +61,7 @@ export default function FoodCheckSteps({
     <div className="rounded-2xl border border-hair bg-cream p-3.5">
       <p className="mb-2.5 flex items-center gap-2 text-xs font-bold text-pine-900">
         餵食前檢查
-        <span className="font-mono text-[10px] font-bold tracking-[0.14em] text-honey-deep">CHECK</span>
+        <span className="font-mono text-xs font-bold tracking-[0.14em] text-honey-deep">CHECK</span>
       </p>
 
       <div className="flex flex-wrap items-center gap-1.5">
@@ -85,7 +85,7 @@ export default function FoodCheckSteps({
             <div key={step.key} className="flex items-center gap-1.5">
               {index > 0 && <LineIcon name="arrow" size={11} />}
               <span className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-bold ${style} ${checking ? 'animate-pulse' : ''}`}>
-                <span className="font-mono text-[10px] opacity-60">{String(index + 1).padStart(2, '0')}</span>
+                <span className="font-mono text-xs opacity-60">{String(index + 1).padStart(2, '0')}</span>
                 <LineIcon name={icon} size={12} />
                 {step.label}
                 {icon === 'alert' && count > 0 && count}
@@ -100,7 +100,7 @@ export default function FoodCheckSteps({
             ready ? 'bg-pine-800 text-lime' : 'bg-sand text-ink-soft'
           }`}
         >
-          <span className="font-mono text-[10px] opacity-60">04</span>
+          <span className="font-mono text-xs opacity-60">04</span>
           確認餵食
         </span>
       </div>

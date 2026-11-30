@@ -23,7 +23,7 @@ const STAGE_CLS = {
   senior: 'bg-warm text-honey-deep border-honey-200'
 }
 
-const fieldCls = "w-full border border-sand rounded-xl px-3 py-2.5 text-sm bg-cream text-ink placeholder:text-ink-soft/60 focus:outline-none focus:ring-2 focus:ring-pine-700/35 focus:border-pine-700/40 focus:bg-plate transition-all"
+const fieldCls = "w-full border border-sand rounded-xl px-3 py-2.5 text-sm bg-cream text-ink placeholder:text-ink-soft focus:outline-none focus:ring-2 focus:ring-pine-700/35 focus:border-pine-700/40 focus:bg-plate transition-all"
 const labelCls = "mb-1.5 block text-[12px] font-semibold text-ink-soft"
 
 const asRows = value => {
@@ -36,9 +36,9 @@ const asRows = value => {
 function StatTile({ label, value, sub, tone = 'text-pine-900' }) {
   return (
     <div className="rounded-2xl border border-hair bg-plate p-4">
-      <p className="text-[11px] font-semibold text-ink-soft/85">{label}</p>
+      <p className="text-xs font-semibold text-ink-soft/85">{label}</p>
       <p className={`mt-1 text-[17px] font-bold leading-tight ${tone}`}>{value}</p>
-      {sub && <p className="mt-1 text-[11px] leading-relaxed text-ink-soft">{sub}</p>}
+      {sub && <p className="mt-1 text-xs leading-relaxed text-ink-soft">{sub}</p>}
     </div>
   )
 }
@@ -172,17 +172,17 @@ export default function PetDetailPage() {
               </p>
 
               <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
-                <span className="rounded-full border border-hair-strong bg-plate px-2.5 py-0.5 text-[11px] font-medium text-ink-soft">
+                <span className="rounded-full border border-hair-strong bg-plate px-2.5 py-0.5 text-xs font-medium text-ink-soft">
                   {SPECIES_MAP[pet.species]}
                   {pet.gender && pet.gender !== 'unknown' ? ` ・ ${GENDER_MAP[pet.gender]}` : ''}
                 </span>
                 {stage && (
-                  <span className={`rounded-full border px-2.5 py-0.5 text-[11px] font-semibold ${STAGE_CLS[stage.key] || STAGE_CLS.adult}`}>
+                  <span className={`rounded-full border px-2.5 py-0.5 text-xs font-semibold ${STAGE_CLS[stage.key] || STAGE_CLS.adult}`}>
                     {stage.label}
                   </span>
                 )}
                 {birthday?.isToday && (
-                  <span className="rounded-full border border-honey-500 bg-amber px-2.5 py-0.5 text-[11px] font-bold text-amber-ink">
+                  <span className="rounded-full border border-honey-500 bg-amber px-2.5 py-0.5 text-xs font-bold text-amber-ink">
                     今天生日！
                   </span>
                 )}
@@ -251,7 +251,7 @@ export default function PetDetailPage() {
                     <input type="number" step="0.01" min="0.01" max="200" value={form.weight} onChange={e => set('weight', e.target.value)} placeholder="選填" className={fieldCls} />
                   </div>
                 </div>
-                <p className="-mt-2 text-[11px] text-ink-soft">改了體重會同時新增一筆今天的體重紀錄，成長曲線也會更新。</p>
+                <p className="-mt-2 text-xs text-ink-soft">改了體重會同時新增一筆今天的體重紀錄，成長曲線也會更新。</p>
                 <div>
                   <label className={labelCls}>備注</label>
                   <textarea value={form.notes} onChange={e => set('notes', e.target.value)} rows={3} placeholder="選填" className={`${fieldCls} resize-none`} />
@@ -332,11 +332,11 @@ export default function PetDetailPage() {
           </div>
           <div className="mt-3 grid grid-cols-2 gap-3">
             <div className="rounded-2xl bg-cream p-3.5">
-              <p className="text-[11px] text-ink-soft">本月</p>
+              <p className="text-xs text-ink-soft">本月</p>
               <p className="mt-0.5 text-base font-bold tabular-nums text-pine-900">{twd(spend.month)}</p>
             </div>
             <div className="rounded-2xl bg-cream p-3.5">
-              <p className="text-[11px] text-ink-soft">今年累計</p>
+              <p className="text-xs text-ink-soft">今年累計</p>
               <p className="mt-0.5 text-base font-bold tabular-nums text-pine-900">{twd(spend.year)}</p>
             </div>
           </div>

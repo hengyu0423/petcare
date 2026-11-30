@@ -3,7 +3,6 @@ import EmptyState from '../components/ui/EmptyState'
 import { useState, useRef } from 'react'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { api } from '../lib/api'
-import { Link } from 'react-router-dom'
 import FoodIcon from '../components/brand/FoodIcon'
 import PixelBullet from '../components/brand/PixelBullet'
 
@@ -38,7 +37,7 @@ const formatCal = (v) => {
 }
 
 const inputCls =
-  'w-full border border-sand rounded-xl px-3 py-2.5 text-sm bg-cream text-ink placeholder:text-ink-soft/60 focus:outline-none focus:ring-2 focus:ring-pine-700/35 focus:border-pine-700/40 focus:bg-plate transition-all'
+  'w-full border border-sand rounded-xl px-3 py-2.5 text-sm bg-cream text-ink placeholder:text-ink-soft focus:outline-none focus:ring-2 focus:ring-pine-700/35 focus:border-pine-700/40 focus:bg-plate transition-all'
 
 const labelCls = 'mb-1.5 block text-xs font-semibold text-ink-soft'
 
@@ -363,7 +362,7 @@ export default function FoodDatabasePage() {
                   value={aiName}
                   onChange={(e) => setAiName(e.target.value)}
                   placeholder="輸入食物名稱，AI 自動估算熱量..."
-                  className="w-full flex-1 rounded-xl border border-white/20 bg-white/10 px-3 py-2.5 text-sm text-paper placeholder:text-paper/50 focus:border-lime/60 focus:outline-none focus:ring-2 focus:ring-lime/40"
+                  className="w-full flex-1 rounded-xl border border-white/20 bg-white/10 px-3 py-2.5 text-sm text-paper placeholder:text-paper/85 focus:border-lime/60 focus:outline-none focus:ring-2 focus:ring-lime/40"
                   onKeyDown={(e) => e.key === 'Enter' && handleAiAnalyze()}
                 />
                 <button
@@ -413,7 +412,7 @@ export default function FoodDatabasePage() {
         {/* 搜尋 + 篩選 */}
         <div className="mb-4 flex flex-wrap gap-3">
           <div className="relative">
-            <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-ink-soft/70">
+            <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-ink-soft">
               <LineIcon name="search" size={15} />
             </span>
             <input
@@ -442,7 +441,7 @@ export default function FoodDatabasePage() {
                   }`}
                 >
                   {label}
-                  <span className={`font-mono text-[10px] tabular-nums ${active ? 'text-lime' : 'text-ink-faint'}`}>
+                  <span className={`font-mono text-xs tabular-nums ${active ? 'text-lime' : 'text-ink-mute'}`}>
                     {counts[val]}
                   </span>
                 </button>
@@ -474,7 +473,7 @@ export default function FoodDatabasePage() {
                       <FoodIcon category={food.category} size={34} />
                     </span>
                     <div className="min-w-0 flex-1">
-                      <span className={`inline-block rounded-full px-2 py-0.5 text-[11px] font-bold ${CAT_COLOR[food.category] || CAT_COLOR.other}`}>
+                      <span className={`inline-block rounded-full px-2 py-0.5 text-xs font-bold ${CAT_COLOR[food.category] || CAT_COLOR.other}`}>
                         {CAT_LABEL[food.category] || food.category}
                       </span>
                       <p className="mt-1 line-clamp-2 font-brand text-[15px] font-extrabold leading-snug text-pine-900">{food.name}</p>
@@ -485,7 +484,7 @@ export default function FoodDatabasePage() {
                       <div className="flex shrink-0 items-center gap-0.5">
                         <button
                           onClick={() => openEdit(food)}
-                          className="rounded-lg p-1.5 text-ink-soft/60 transition-colors hover:bg-pine-50 hover:text-pine-700"
+                          className="rounded-lg p-1.5 text-ink-soft transition-colors hover:bg-pine-50 hover:text-pine-700"
                           title="修改"
                           aria-label={`修改 ${food.name}`}
                         >
@@ -493,7 +492,7 @@ export default function FoodDatabasePage() {
                         </button>
                         <button
                           onClick={() => deleteFood.mutate(food.id)}
-                          className="rounded-lg p-1.5 text-ink-soft/60 transition-colors hover:bg-clay-50 hover:text-clay"
+                          className="rounded-lg p-1.5 text-ink-soft transition-colors hover:bg-clay-50 hover:text-clay"
                           title="刪除"
                           aria-label={`刪除 ${food.name}`}
                         >
@@ -511,7 +510,7 @@ export default function FoodDatabasePage() {
                         <span className="font-brand text-2xl font-extrabold tabular-nums leading-none text-pine-900">
                           {formatCal(food.calories_per_100g)}
                         </span>
-                        <span className="ml-1 font-mono text-[10px] text-ink-mute">kcal/100g</span>
+                        <span className="ml-1 font-mono text-xs text-ink-mute">kcal/100g</span>
                       </p>
                     </div>
                     <div

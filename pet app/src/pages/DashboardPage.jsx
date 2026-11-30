@@ -427,7 +427,7 @@ export default function DashboardPage() {
             <p className="font-brand text-3xl md:text-4xl font-extrabold leading-none text-honey-deep tabular-nums">
               {pad(dayNum)}
             </p>
-            <p className="mt-1 text-[9px] md:text-[10px] font-medium text-ink-soft whitespace-nowrap">
+            <p className="mt-1 text-xs md:text-xs font-medium text-ink-soft whitespace-nowrap">
               {dateLine}
             </p>
           </div>
@@ -450,11 +450,11 @@ export default function DashboardPage() {
 
               {/* 頂行：來源 + 連線狀態 */}
               <div className="relative flex flex-wrap items-center justify-between gap-x-6 gap-y-2">
-                <p className="flex items-center gap-2 text-[9px] md:text-[10px] font-bold tracking-[0.2em] text-paper/60">
+                <p className="flex items-center gap-2 text-xs md:text-xs font-bold tracking-[0.2em] text-paper/85">
                   <PawMark size={11} className="text-lime" />
                   CAMERA 1
                 </p>
-                <p className="flex flex-wrap items-center gap-3 text-[10px] md:text-[11px]">
+                <p className="flex flex-wrap items-center gap-3 text-xs md:text-xs">
                   <span className="inline-flex items-center gap-2 rounded-full bg-lime/15 border border-lime/30 px-3 py-1 font-bold text-lime">
                     <span className="relative flex h-2 w-2">
                       <span className="animate-live-ping absolute inline-flex h-full w-full rounded-full bg-lime" />
@@ -462,7 +462,7 @@ export default function DashboardPage() {
                     </span>
                     連線中
                   </span>
-                  <span className="tabular-nums text-paper/55">
+                  <span className="tabular-nums text-paper/85">
                     最近活動 {formatTime(moodSummary.updatedAt)}
                   </span>
                 </p>
@@ -471,28 +471,28 @@ export default function DashboardPage() {
               {/* 主行：目前行為 + 信心度 */}
               <div className="relative mt-4 flex flex-wrap items-end justify-between gap-x-8 gap-y-4">
                 <div className="min-w-0">
-                  <p className="text-[9px] md:text-[10px] font-bold text-paper/50">目前行為</p>
+                  <p className="text-xs md:text-xs font-bold text-paper/85">目前行為</p>
                   <p className="font-brand mt-1.5 text-4xl md:text-6xl font-extrabold leading-none text-paper">
                     {moodSummary.mainMood}
                   </p>
-                  <p className="mt-2 flex flex-wrap items-center gap-1.5 text-[9px] md:text-[10px] text-paper/70">
+                  <p className="mt-2 flex flex-wrap items-center gap-1.5 text-xs md:text-xs text-paper/85">
                     {moodSummary.latestBehavior && (
                       <span className="rounded-full border border-white/20 px-2.5 py-0.5">{moodSummary.latestBehavior}</span>
                     )}
                     {moodSummary.detectedType && (
                       <span className="rounded-full border border-white/20 px-2.5 py-0.5">偵測到{speciesLabel}</span>
                     )}
-                    <span className="tabular-nums text-paper/45">共 {moodSummary.samples} 筆辨識</span>
+                    <span className="tabular-nums text-paper/85">共 {moodSummary.samples} 筆辨識</span>
                   </p>
                 </div>
 
                 <div className="shrink-0 border-l border-white/10 pl-5 md:pl-8">
-                  <p className="text-[9px] md:text-[10px] font-bold text-paper/50">信心度</p>
+                  <p className="text-xs md:text-xs font-bold text-paper/85">信心度</p>
                   <p className="font-brand mt-1 text-4xl md:text-5xl leading-none text-lime tabular-nums">
                     {moodSummary.latestConfidence ?? '∅'}
                     <span className="text-lg md:text-xl align-top text-lime/70">%</span>
                   </p>
-                  <p className="mt-1.5 max-w-[9rem] text-[9px] md:text-[10px] leading-snug text-paper/45">
+                  <p className="mt-1.5 max-w-[9rem] text-xs md:text-xs leading-snug text-paper/85">
                     YOLO 對最新一次辨識的把握程度
                   </p>
                 </div>
@@ -501,12 +501,12 @@ export default function DashboardPage() {
               {/* 行為一致度 */}
               <div className="relative mt-4 max-w-md">
                 <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
-                  <p className="text-[9px] md:text-[10px] text-paper/55">
+                  <p className="text-xs md:text-xs text-paper/85">
                     行為一致度 — 近 {moodSummary.minutes} 分鐘，{percentage}% 的辨識紀錄為「{moodSummary.mainMood}」
                   </p>
-                  <p className="tabular-nums text-[9px] md:text-[10px] text-paper/60">{percentage}%</p>
+                  <p className="tabular-nums text-xs md:text-xs text-paper/85">{percentage}%</p>
                 </div>
-                <div className="mt-1 h-1.5 w-full overflow-hidden rounded-full bg-white/10">
+                <div className="mt-1.5 h-2.5 w-full overflow-hidden rounded-full bg-white/25">
                   <div
                     className="h-full rounded-full bg-lime transition-all duration-700"
                     style={{ width: `${percentage}%` }}
@@ -516,10 +516,10 @@ export default function DashboardPage() {
 
               {/* 底行：說明 + 入口 */}
               <div className="relative mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-white/10 pt-4">
-                <p className="text-[9px] md:text-[10px] text-paper/40">
+                <p className="text-xs md:text-xs text-paper/85">
                   辨識僅供參考，不能取代獸醫診斷
                 </p>
-                <span className="inline-flex items-center gap-2 btn-lime rounded-2xl bg-lime px-4 py-2 text-[10px] md:text-[11px] font-extrabold text-pine-900 group-hover:bg-lime-hover">
+                <span className="inline-flex items-center gap-2 btn-lime rounded-2xl bg-lime px-4 py-2 text-xs md:text-xs font-extrabold text-pine-900 group-hover:bg-lime-hover">
                   打開即時監控
                   <SvgIcon size={13} strokeWidth={2.4}>{Icon.arrowRight}</SvgIcon>
                 </span>
@@ -535,33 +535,33 @@ export default function DashboardPage() {
                     <SvgIcon size={26} strokeWidth={1.6}>{Icon.camera}</SvgIcon>
                   </div>
                   <div className="min-w-0">
-                    <p className="flex flex-wrap items-center gap-2 text-[9px] md:text-[10px] font-bold tracking-[0.18em] text-paper/60">
+                    <p className="flex flex-wrap items-center gap-2 text-xs md:text-xs font-bold tracking-[0.18em] text-paper/85">
                       CAMERA 1
-                      <span className="rounded-full bg-lime/15 border border-lime/40 px-2.5 py-0.5 text-[9px] md:text-[10px] font-bold tracking-normal text-lime">
+                      <span className="rounded-full bg-lime/15 border border-lime/40 px-2.5 py-0.5 text-xs md:text-xs font-bold tracking-normal text-lime">
                         連線中 · 待命中
                       </span>
                     </p>
                     <p className="font-brand mt-1.5 text-2xl md:text-3xl font-extrabold leading-tight text-paper">
                       鏡頭開著，還沒看到寵物
                     </p>
-                    <p className="mt-1.5 text-[9px] md:text-[10px] text-paper/55">
+                    <p className="mt-1.5 text-xs md:text-xs text-paper/85">
                       {lastSeenLabel}{missingMinutes != null && missingMinutes > 0 ? ` · 已 ${Math.round(missingMinutes)} 分鐘沒入鏡` : ''}
                     </p>
                   </div>
                 </div>
 
                 <div className="shrink-0 flex flex-col items-end gap-2">
-                  <p className="text-[9px] md:text-[10px] text-paper/45">
+                  <p className="text-xs md:text-xs text-paper/85">
                     一般是牠不在畫面裡而已
                   </p>
-                  <span className="inline-flex items-center gap-2 btn-lime rounded-2xl bg-lime px-4 py-2 text-[10px] md:text-[11px] font-extrabold text-pine-900 group-hover:bg-lime-hover">
+                  <span className="inline-flex items-center gap-2 btn-lime rounded-2xl bg-lime px-4 py-2 text-xs md:text-xs font-extrabold text-pine-900 group-hover:bg-lime-hover">
                     查看即時畫面
                     <SvgIcon size={13} strokeWidth={2.4}>{Icon.arrowRight}</SvgIcon>
                   </span>
                 </div>
               </div>
 
-              <p className="relative mt-4 border-t border-white/10 pt-3 text-[9px] md:text-[10px] text-paper/45">
+              <p className="relative mt-4 border-t border-white/10 pt-3 text-xs md:text-xs text-paper/85">
                 小提示：把鏡頭對準毛孩常待的位置，牠一入鏡就會開始辨識。
               </p>
             </div>
@@ -575,24 +575,24 @@ export default function DashboardPage() {
                 <div className="min-w-0">
                   <p className="flex flex-wrap items-center gap-2 font-brand text-xl md:text-2xl font-extrabold text-pine-900">
                     攝影機離線
-                    <span className="inline-flex items-center gap-1.5 rounded-full bg-amber px-3 py-0.5 text-[9px] md:text-[10px] font-black text-amber-ink">
+                    <span className="inline-flex items-center gap-1.5 rounded-full bg-amber px-3 py-0.5 text-xs md:text-xs font-black text-amber-ink">
                       未連線
                     </span>
                   </p>
-                  <p className="mt-1.5 text-[10px] md:text-[11px] text-ink-soft leading-relaxed max-w-md">
+                  <p className="mt-1.5 text-xs md:text-xs text-ink-soft leading-relaxed max-w-md">
                     {camLive?.cameraError
                       ? `鏡頭回報錯誤：${camLive.cameraError}`
                       : '連不上本機攝影機服務（http://localhost:8000）。請確認 pet cam 已啟動，或稍後再試。'}
                   </p>
                   <div className="mt-3 flex flex-wrap items-center gap-4">
-                    <span className="inline-flex items-center gap-2 rounded-2xl bg-honey px-4 py-2 text-[10px] md:text-[11px] font-extrabold text-pine-900 shadow-press">
+                    <span className="inline-flex items-center gap-2 rounded-2xl bg-honey px-4 py-2 text-xs md:text-xs font-extrabold text-pine-900 shadow-press">
                       查看即時畫面
                       <SvgIcon size={13} strokeWidth={2.4}>{Icon.arrowRight}</SvgIcon>
                     </span>
                     <button
                       type="button"
                       onClick={retryCamera}
-                      className="text-[10px] md:text-[11px] font-semibold text-ink-soft hover:text-ink underline underline-offset-4 decoration-line"
+                      className="text-xs md:text-xs font-semibold text-ink-soft hover:text-ink underline underline-offset-4 decoration-line"
                     >
                       重新整理狀態
                     </button>
@@ -627,26 +627,26 @@ export default function DashboardPage() {
                     key={pet.id}
                     to="/diet"
                     aria-label={`${pet.name} 今日餵食，點此記一筆`}
-                    className="flex w-[34%] shrink-0 items-center gap-3 p-4 transition-colors hover:bg-warm md:p-5"
+                    className="flex w-[46%] shrink-0 items-center gap-2.5 p-3 transition-colors hover:bg-warm sm:w-[40%] md:w-[34%] md:gap-3 md:p-5"
                   >
-                    <PetIcon species={pet.species} breed={pet.breed} size={56} className="h-14 w-14 shrink-0 md:h-16 md:w-16" />
+                    <PetIcon species={pet.species} breed={pet.breed} size={56} className="h-11 w-11 shrink-0 md:h-16 md:w-16" />
                     <span className="min-w-0">
-                      <span className="block text-[9px] font-bold text-ink-soft md:text-[10px]">
+                      <span className="block text-xs font-bold text-ink-soft md:text-xs">
                         {pet.name} · 今日餵食
                       </span>
                       {loading ? (
                         <span className="mt-1 block h-7 w-16 animate-pulse rounded-lg bg-sand" />
                       ) : error ? (
                         <>
-                          <span className="font-brand mt-0.5 block text-2xl font-extrabold text-ink-mute md:text-3xl">—</span>
-                          <span className="mt-0.5 block text-[9px] text-ink-soft md:text-[10px]">暫時讀不到資料</span>
+                          <span className="font-brand mt-0.5 block text-xl font-extrabold text-ink-mute md:text-2xl">未取得</span>
+                          <span className="mt-0.5 block text-xs text-ink-soft md:text-xs">暫時讀不到資料，稍後再試</span>
                         </>
                       ) : (
                         <>
                           <span className="font-brand mt-0.5 block text-2xl font-extrabold tabular-nums text-pine-900 md:text-3xl">
                             {mealCount} 餐
                           </span>
-                          <span className="mt-0.5 block text-[9px] text-ink-soft md:text-[10px]">
+                          <span className="mt-0.5 block text-xs text-ink-soft md:text-xs">
                             {hasData ? `今天吃了 ${formatKcal(actual)} kcal` : '今天還沒餵'}
                           </span>
                         </>
@@ -688,9 +688,9 @@ export default function DashboardPage() {
                       {/* 區塊 B：建議熱量 + 範圍條 */}
                       <div className="min-w-0 flex-1 p-4 md:p-5">
                         <div className="flex items-center justify-between gap-2">
-                          <span className="text-[9px] font-bold text-ink-soft md:text-[10px]">建議熱量</span>
+                          <span className="text-xs font-bold text-ink-soft md:text-xs">建議熱量</span>
                           {!loading && (
-                            <span className={`rounded-full border px-2 py-0.5 text-[8px] font-bold md:text-[9px] ${statusMeta.cls}`}>
+                            <span className={`rounded-full border px-2 py-0.5 text-xs font-bold md:text-xs ${statusMeta.cls}`}>
                               {statusMeta.label}
                             </span>
                           )}
@@ -701,13 +701,13 @@ export default function DashboardPage() {
                             <div className="mt-2 h-1.5 w-full rounded-full bg-sand/70" />
                           </div>
                         ) : error ? (
-                          <p className="mt-1.5 text-[9px] text-ink-soft md:text-[10px]">暫時讀不到資料</p>
+                          <p className="mt-1.5 text-xs text-ink-soft md:text-xs">暫時讀不到資料</p>
                         ) : (
                           <>
                             <p className="font-brand mt-0.5 text-lg font-extrabold tabular-nums text-pine-900 md:text-2xl">
                               {hasTarget ? `${formatKcal(targetKcal)} kcal` : '∅'}
                             </p>
-                            <p className="text-[8px] text-ink-soft md:text-[9px]">
+                            <p className="text-xs text-ink-soft md:text-xs">
                               {hasTarget ? `建議範圍 ${formatKcal(minKcal)} – ${formatKcal(maxKcal)}` : '補上體重和出生日才能估算'}
                             </p>
 
@@ -729,7 +729,7 @@ export default function DashboardPage() {
                                     />
                                   )}
                                 </div>
-                                <div className="mt-1 flex items-center justify-between text-[8px] text-ink-soft md:text-[9px]">
+                                <div className="mt-1 flex items-center justify-between text-xs text-ink-soft md:text-xs">
                                   <span>0</span>
                                   <span className="font-semibold">
                                     {percent !== null ? `已達 ${percent}%` : '無紀錄'}
@@ -775,14 +775,14 @@ export default function DashboardPage() {
                 </span>
                 <h2 id="my-pets-title" className="font-brand text-lg md:text-xl font-extrabold text-pine-900">
                   我的寵物
-                  <span className="ml-2 align-middle text-[11px] md:text-xs font-body font-bold text-ink-soft tabular-nums">
+                  <span className="ml-2 align-middle text-xs md:text-xs font-body font-bold text-ink-soft tabular-nums">
                     {petsLoading ? '…' : `${pets.length} 隻`}
                   </span>
                 </h2>
               </div>
               <Link
                 to="/pets"
-                className="text-[11px] md:text-xs font-bold text-pine-800 hover:text-pine-900 underline underline-offset-4 decoration-honey decoration-2"
+                className="text-xs md:text-xs font-bold text-pine-800 hover:text-pine-900 underline underline-offset-4 decoration-honey decoration-2"
               >
                 管理寵物
               </Link>
@@ -803,7 +803,7 @@ export default function DashboardPage() {
             ) : petsError ? (
               <div className="px-6 py-12 text-center">
                 <p className="text-sm font-bold text-ink">讀不到寵物資料</p>
-                <p className="mt-1 text-[11px] text-ink-soft">請檢查網路連線，或確認後端服務是否正常。</p>
+                <p className="mt-1 text-xs text-ink-soft">請檢查網路連線，或確認後端服務是否正常。</p>
                 <button
                   type="button"
                   onClick={() => refetchPets()}
@@ -816,7 +816,7 @@ export default function DashboardPage() {
               <div className="px-6 py-12 text-center">
                 <PawMark size={52} className="mx-auto text-honey-200" />
                 <p className="font-brand mt-4 text-lg font-extrabold text-pine-900">還沒有寵物</p>
-                <p className="mt-1 text-[11px] md:text-xs text-ink-soft max-w-xs mx-auto">
+                <p className="mt-1 text-xs md:text-xs text-ink-soft max-w-xs mx-auto">
                   新增第一隻寵物，開始記錄牠的健康、飲食和花費。
                 </p>
                 <Link
@@ -847,15 +847,15 @@ export default function DashboardPage() {
                             <span className="text-sm md:text-[15px] font-bold text-ink">
                               {pet.name}
                             </span>
-                            <span className={`shrink-0 rounded-full px-2.5 py-0.5 text-[9px] md:text-[10px] font-bold ${badge.cls}`}>
+                            <span className={`shrink-0 rounded-full px-2.5 py-0.5 text-xs md:text-xs font-bold ${badge.cls}`}>
                               {badge.label}
                             </span>
                           </span>
-                          <span className="mt-0.5 block text-[10px] md:text-[11px] text-ink-soft truncate">
+                          <span className="mt-0.5 block text-xs md:text-xs text-ink-soft truncate">
                             {[pet.breed || pet.species, age, weight].filter(Boolean).join(' · ')}
                           </span>
                         </span>
-                        <span className="shrink-0 text-ink-soft/60">
+                        <span className="shrink-0 text-ink-soft">
                           <SvgIcon size={17}>{Icon.chevron}</SvgIcon>
                         </span>
                       </Link>
@@ -895,7 +895,7 @@ export default function DashboardPage() {
         </div>
 
         {/* 頁尾 */}
-        <footer className="mt-6 flex items-center justify-center gap-2 text-[9px] md:text-[10px] text-ink-soft/70">
+        <footer className="mt-6 flex items-center justify-center gap-2 text-xs md:text-xs text-ink-soft">
           <PawMark size={10} className="text-hair-strong" />
           PawCare · 用心守護每個毛孩
           <PawMark size={10} className="text-hair-strong" />

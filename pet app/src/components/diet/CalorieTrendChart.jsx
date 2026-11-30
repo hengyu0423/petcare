@@ -10,7 +10,7 @@ import EmptyState from '../ui/EmptyState'
 
 const WIDTH = 660
 const HEIGHT = 240
-const PAD = { top: 18, right: 16, bottom: 34, left: 52 }
+const PAD = { top: 22, right: 20, bottom: 38, left: 56 }
 
 // 圖表色（SVG 屬性不能用 Tailwind 類別，這裡對應全站色票）
 const C = {
@@ -19,7 +19,7 @@ const C = {
   ink: '#18301f',       // pine-900
   line: '#2c5a43',      // pine-700
   band: '#d3f26a',      // lime
-  bandEdge: '#b6d84a',
+  bandEdge: '#6f8f17',
   dot: '#fffdf6',       // plate
   missing: '#b2b8ae'    // ink-ghost
 }
@@ -139,7 +139,7 @@ export default function CalorieTrendChart({
                   x={PAD.left - 8}
                   y={yy + 3}
                   textAnchor="end"
-                  fontSize="9"
+                  fontSize="11"
                   fill={C.axis}
                 >
                   {value.toLocaleString('zh-TW')}
@@ -164,7 +164,7 @@ export default function CalorieTrendChart({
                 key={`range-${runIndex}`}
                 points={`${top} ${bottom}`}
                 fill={C.band}
-                opacity="0.5"
+                opacity="0.6"
               />
             )
           })}
@@ -172,7 +172,7 @@ export default function CalorieTrendChart({
           {/* 色帶上下緣 */}
           {rangeRuns.map((run, runIndex) =>
             run.length > 1 ? (
-              <g key={`edge-${runIndex}`} fill="none" stroke={C.bandEdge} strokeWidth="1.5" strokeLinejoin="round">
+              <g key={`edge-${runIndex}`} fill="none" stroke={C.bandEdge} strokeWidth="2" strokeLinejoin="round">
                 <polyline points={run.map(day => `${x(day.index)},${y(day.maxKcal)}`).join(' ')} />
                 <polyline points={run.map(day => `${x(day.index)},${y(day.minKcal)}`).join(' ')} />
               </g>
@@ -258,7 +258,7 @@ export default function CalorieTrendChart({
                   x={x(index)}
                   y={y(day.actualKcal) - 10}
                   textAnchor="middle"
-                  fontSize="9.5"
+                  fontSize="11.5"
                   fontWeight="700"
                   fill={C.ink}
                 >
@@ -276,7 +276,7 @@ export default function CalorieTrendChart({
                 x={x(index)}
                 y={HEIGHT - PAD.bottom - 6}
                 textAnchor="middle"
-                fontSize="9"
+                fontSize="11"
                 fill={C.missing}
               >
                 無紀錄
@@ -290,13 +290,13 @@ export default function CalorieTrendChart({
             return (
               <g key={`x-${day.date}`} onClick={() => onSelectDate?.(day.date)} className="cursor-pointer">
                 {selected && (
-                  <rect x={x(index) - 21} y={HEIGHT - 25} width="42" height="17" rx="5" fill={C.band} />
+                  <rect x={x(index) - 25} y={HEIGHT - 28} width="50" height="21" rx="6" fill={C.band} />
                 )}
                 <text
                   x={x(index)}
                   y={HEIGHT - 12}
                   textAnchor="middle"
-                  fontSize="9.5"
+                  fontSize="11.5"
                   fontWeight={selected ? '700' : '400'}
                   fill={selected ? C.ink : C.axis}
                 >
@@ -309,7 +309,7 @@ export default function CalorieTrendChart({
         </svg>
       </div>
 
-      <div className="flex flex-wrap items-center gap-4 text-[11px] text-ink-soft mt-2 px-1">
+      <div className="flex flex-wrap items-center gap-4 text-xs text-ink-soft mt-2 px-1">
         <span className="inline-flex items-center gap-1.5">
           <span className="h-0.5 w-4 rounded-full bg-pine-700" />
           實際攝取

@@ -390,12 +390,12 @@ export default function PetCam({ cameraId: cameraIdProp } = {}) {
             {/* 攝影機 */}
             <div className="forest-band rounded-3xl bg-pine-800 px-3 pb-8 pt-8 text-paper shadow-card md:px-4">
               <div className="mb-2.5 flex items-center justify-between px-1.5">
-                <span className="font-mono text-[11px] font-bold tracking-[0.2em] text-paper/70">
+                <span className="font-mono text-xs font-bold tracking-[0.2em] text-paper/85">
                   {(status.cameraName || 'Camera 1').toUpperCase()}
                 </span>
                 <span
-                  className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 font-mono text-[10px] font-bold tracking-widest ${
-                    frameLive ? 'bg-lime/15 text-lime' : 'bg-white/10 text-paper/60'
+                  className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 font-mono text-xs font-bold tracking-widest ${
+                    frameLive ? 'bg-lime/15 text-lime' : 'bg-white/10 text-paper/85'
                   }`}
                 >
                   <span className={`h-1.5 w-1.5 rounded-full ${frameLive ? 'animate-pulse bg-lime' : 'bg-paper/40'}`} />
@@ -425,11 +425,11 @@ export default function PetCam({ cameraId: cameraIdProp } = {}) {
               </div>
               <div className="mt-3 space-y-1 px-1.5">
                 {liveAvailable && (
-                  <p className="text-[11px] tabular-nums text-paper/75">
+                  <p className="text-xs tabular-nums text-paper/85">
                     辨識信心度 {status.confidence}% · 身體長寬比 {status.aspectRatio} · 移動量 {status.movement}
                   </p>
                 )}
-                <p className="text-[11px] leading-relaxed text-paper/55">
+                <p className="text-xs leading-relaxed text-paper/85">
                   以攝影機為單位獨立運作，依 YOLO 偵測之姿態與活動量推估行為狀態
                 </p>
               </div>
@@ -494,17 +494,17 @@ export default function PetCam({ cameraId: cameraIdProp } = {}) {
             {/* 當前行為 */}
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
               <div className="rounded-3xl border border-hair bg-plate p-4 shadow-card">
-                <p className="flex items-center gap-2 text-xs font-bold text-ink-soft"><span className="font-mono text-[11px] text-honey-deep">01</span>當前行為</p>
-                <p className={`mt-2 text-lg font-extrabold ${liveAvailable ? 'text-pine-900' : 'text-ink-soft/70'}`}>
+                <p className="flex items-center gap-2 text-xs font-bold text-ink-soft"><span className="font-mono text-xs text-honey-deep">01</span>當前行為</p>
+                <p className={`mt-2 text-lg font-extrabold ${liveAvailable ? 'text-pine-900' : 'text-ink-soft'}`}>
                   {liveAvailable ? status.behavior : noDataText(monitor.key)}
                 </p>
               </div>
               <div className="rounded-3xl border border-honey-200 bg-honey-50 p-4">
-                <p className="flex items-center gap-2 text-xs font-bold text-honey-text"><span className="font-mono text-[11px] text-honey-deep">02</span>推測活動狀態</p>
-                <p className={`mt-2 flex items-center gap-1.5 text-lg font-extrabold ${liveAvailable ? 'text-honey-ink' : 'text-ink-soft/70'}`}>
+                <p className="flex items-center gap-2 text-xs font-bold text-honey-text"><span className="font-mono text-xs text-honey-deep">02</span>推測活動狀態</p>
+                <p className={`mt-2 flex items-center gap-1.5 text-lg font-extrabold ${liveAvailable ? 'text-honey-ink' : 'text-ink-soft'}`}>
                   {liveAvailable ? <><MoodIcon mood={status.mood} size={19} /> {status.mood}</> : noDataText(monitor.key)}
                 </p>
-                <p className="mt-2 text-[11px] text-honey-text/90">
+                <p className="mt-2 text-xs text-honey-text/90">
                   此結果依攝影機偵測到的姿態與活動量推測，不代表寵物實際心理或醫療狀態。
                 </p>
               </div>
@@ -518,10 +518,10 @@ export default function PetCam({ cameraId: cameraIdProp } = {}) {
                     <MoodIcon mood="paw" size={17} />
                   </span>
                   <span className="text-sm font-bold text-pine-800">
-                    <span className="mr-2 font-mono text-[11px] text-honey-deep">03</span>今日貓砂盆使用
+                    <span className="mr-2 font-mono text-xs text-honey-deep">03</span>今日貓砂盆使用
                   </span>
                   {catStats.isPresent && (
-                    <span className="rounded-full bg-pine-50 px-2 py-0.5 text-[10px] font-bold text-pine-700">
+                    <span className="rounded-full bg-pine-50 px-2 py-0.5 text-xs font-bold text-pine-700">
                       目前在內
                     </span>
                   )}
@@ -583,10 +583,10 @@ export default function PetCam({ cameraId: cameraIdProp } = {}) {
                   </div>
 
                   {totalVisitCount === 0 && (
-                    <p className="mt-0.5 text-[10px] text-honey-text/80">今天還沒有紀錄</p>
+                    <p className="mt-0.5 text-xs text-honey-text/80">今天還沒有紀錄</p>
                   )}
                   {visitTimeAbnormal && (
-                    <p className="mt-0.5 text-[10px] font-bold text-clay">
+                    <p className="mt-0.5 text-xs font-bold text-clay">
                       比平常久 {Math.round((visitRatio - 1) * 100)}%
                     </p>
                   )}
@@ -600,7 +600,7 @@ export default function PetCam({ cameraId: cameraIdProp } = {}) {
         <div className={`${cardCls} p-5`}>
           <div className="mb-5 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
             <div>
-              <h3 className="font-brand text-base font-extrabold text-pine-900"><span className="mr-2 font-mono text-[11px] text-honey-deep">04</span>行為變化</h3>
+              <h3 className="font-brand text-base font-extrabold text-pine-900"><span className="mr-2 font-mono text-xs text-honey-deep">04</span>行為變化</h3>
               <p className="mt-1 text-xs text-ink-soft">查看不同時間內攝影機推測的行為狀態</p>
             </div>
             <div className="flex flex-wrap gap-2">
@@ -631,27 +631,27 @@ export default function PetCam({ cameraId: cameraIdProp } = {}) {
                   <div key={`${item.time}-${index}`} className="relative w-[130px] text-center">
                     {item.type === 'gap' ? (
                       <>
-                        <p className="text-[11px] tabular-nums text-ink-soft/80">
+                        <p className="text-xs tabular-nums text-ink-soft/80">
                           {formatTime(item.time)}–{formatTime(item.endTime)}
                         </p>
-                        <div className="mx-auto my-2 flex h-11 w-11 items-center justify-center rounded-full border-2 border-dashed border-line bg-cream text-ink-soft/60">
+                        <div className="mx-auto my-2 flex h-11 w-11 items-center justify-center rounded-full border-2 border-dashed border-line bg-cream text-ink-soft">
                           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true">
                             <path d="M6 12h12" />
                           </svg>
                         </div>
                         <p className="text-xs font-semibold text-ink-soft">無資料</p>
-                        <p className="mt-1 text-[10px] tabular-nums text-ink-soft/80">{formatGapDuration(item.minutes)}</p>
-                        <p className="mt-1 text-[10px] text-ink-soft/60">未偵測到寵物</p>
+                        <p className="mt-1 text-xs tabular-nums text-ink-soft/80">{formatGapDuration(item.minutes)}</p>
+                        <p className="mt-1 text-xs text-ink-soft">未偵測到寵物</p>
                       </>
                     ) : (
                       <>
-                        <p className="text-[11px] tabular-nums text-ink-soft/80">{formatTime(item.time)}</p>
+                        <p className="text-xs tabular-nums text-ink-soft/80">{formatTime(item.time)}</p>
                         <div className={`mx-auto my-2 flex h-11 w-11 items-center justify-center rounded-full ${moodColor(item.mood)}`}>
                           <MoodIcon mood={item.mood} size={20} />
                         </div>
                         <p className="text-xs font-bold text-pine-900">{item.mood}</p>
-                        <p className="mt-1 text-[10px] text-ink-soft/80">{item.behavior}</p>
-                        <p className="mt-1 text-[10px] text-ink-soft/60">活動量 {item.movement}</p>
+                        <p className="mt-1 text-xs text-ink-soft/80">{item.behavior}</p>
+                        <p className="mt-1 text-xs text-ink-soft">活動量 {item.movement}</p>
                       </>
                     )}
                     {index < displayTimeline.length - 1 && (
@@ -664,7 +664,7 @@ export default function PetCam({ cameraId: cameraIdProp } = {}) {
           )}
 
           {hasGap && (
-            <p className="mt-3 text-[11px] leading-relaxed text-ink-soft">
+            <p className="mt-3 text-xs leading-relaxed text-ink-soft">
               「無資料」表示該時段沒有偵測到寵物（例如不在鏡頭範圍內）。
               攝影機目前是否運作，請看鏡頭下方的狀態卡片；
               若攝影機或服務中斷，該時段同樣會顯示無資料。

@@ -881,7 +881,7 @@ export default function HealthConsultPage() {
           )}
 
           <div className="mt-4 border-t border-hair pt-4">
-            <p className="px-1 pb-2 text-[11px] font-bold text-ink-soft">其他功能</p>
+            <p className="px-1 pb-2 text-xs font-bold text-ink-soft">其他功能</p>
             <button
               type="button"
               onClick={() => {
@@ -1211,7 +1211,7 @@ export default function HealthConsultPage() {
                   placeholder={`描述 ${selectedPet.name} 的症狀或問題...`}
                   rows={2}
                   disabled={loading}
-                  className="min-w-0 flex-1 resize-none rounded-xl border border-sand bg-cream px-4 py-3 text-sm text-ink placeholder:text-ink-soft/60 transition-all focus:border-pine-700/40 focus:bg-plate focus:outline-none disabled:opacity-60"
+                  className="min-w-0 flex-1 resize-none rounded-xl border border-sand bg-cream px-4 py-3 text-sm text-ink placeholder:text-ink-soft transition-all focus:border-pine-700/40 focus:bg-plate focus:outline-none disabled:opacity-60"
                 />
                 <button
                   onClick={() => sendMessage()}

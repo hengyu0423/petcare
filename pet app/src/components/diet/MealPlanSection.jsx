@@ -100,12 +100,12 @@ export default function MealPlanSection({
             <span>今天要<span className="hl">餵什麼</span>？</span>
           </h2>
           {plan?.today?.remainingKcal != null && !plan?.overBudget && (
-            <p className="mt-1 text-[11px] font-medium text-ink-soft">
+            <p className="mt-1 text-xs font-medium text-ink-soft">
               今天還可以吃：約 <span className="font-mono font-bold tabular-nums text-pine-800">{formatKcal(plan.today.remainingKcal)}</span> kcal
             </p>
           )}
           {plan?.overBudget && (
-            <p className="mt-1 text-[11px] font-bold text-honey-text">
+            <p className="mt-1 text-xs font-bold text-honey-text">
               今天已達建議上限，剩餘餐次建議跳過
             </p>
           )}
@@ -215,7 +215,7 @@ export default function MealPlanSection({
                 >
                   <div className="flex items-center justify-between gap-2">
                     <p className="flex items-center gap-2.5 text-sm font-bold text-pine-900">
-                      <span className="w-5 font-mono text-[11px] font-bold tabular-nums text-honey-deep">
+                      <span className="w-5 font-mono text-xs font-bold tabular-nums text-honey-deep">
                         {String(mealIndex + 1).padStart(2, '0')}
                       </span>
                       <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-plate text-pine-700">
@@ -225,7 +225,7 @@ export default function MealPlanSection({
                       <span className="font-mono text-xs font-medium tabular-nums text-ink-soft">{meal.time}</span>
                     </p>
                     {meal.logged && (
-                      <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-lime px-2 py-0.5 text-[11px] font-bold text-pine-900">
+                      <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-lime px-2 py-0.5 text-xs font-bold text-pine-900">
                         <LineIcon name="check" size={12} />
                         已記錄
                       </span>
@@ -259,12 +259,12 @@ export default function MealPlanSection({
                           )}
                         </span>
                         {option.fixed && (
-                          <span className="rounded-full bg-pine-50 px-1.5 py-0.5 text-[10px] font-bold text-pine-700">固定</span>
+                          <span className="rounded-full bg-pine-50 px-1.5 py-0.5 text-xs font-bold text-pine-700">固定</span>
                         )}
                       </div>
 
                       {meal.adjusted && (
-                        <p className="mt-1 text-[11px] font-semibold text-pine-700">已依今天攝取調整份量</p>
+                        <p className="mt-1 text-xs font-semibold text-pine-700">已依今天攝取調整份量</p>
                       )}
 
                       {option.warnings.length > 0 && (
@@ -310,7 +310,7 @@ export default function MealPlanSection({
                       )}
 
                       {meal.logged && (
-                        <p className="mt-2 text-[11px] text-pine-700/80">
+                        <p className="mt-2 text-xs text-pine-700/80">
                           這一餐已建立紀錄，可在下方修改，不會重複新增。
                         </p>
                       )}
@@ -328,7 +328,7 @@ export default function MealPlanSection({
               <button
                 type="button"
                 onClick={() => setShowWhy(v => !v)}
-                className="inline-flex items-center gap-1 text-[11px] font-bold text-ink-soft transition-colors hover:text-pine-700"
+                className="inline-flex items-center gap-1 text-xs font-bold text-ink-soft transition-colors hover:text-pine-700"
               >
                 <LineIcon name="chevron" size={12} className={showWhy ? 'rotate-180' : ''} />
                 {showWhy ? '收合說明' : '為什麼這樣建議？'}
@@ -336,7 +336,7 @@ export default function MealPlanSection({
               {showWhy && (
                 <div className="mt-2 space-y-1">
                   {infoNotices.map((notice, index) => (
-                    <p key={index} className="text-[11px] leading-relaxed text-ink-soft">
+                    <p key={index} className="text-xs leading-relaxed text-ink-soft">
                       · {notice.text}
                     </p>
                   ))}
@@ -351,7 +351,7 @@ export default function MealPlanSection({
               <button
                 type="button"
                 onClick={() => setShowExcluded(v => !v)}
-                className="inline-flex items-center gap-1 text-[11px] font-bold text-ink-soft transition-colors hover:text-pine-700"
+                className="inline-flex items-center gap-1 text-xs font-bold text-ink-soft transition-colors hover:text-pine-700"
               >
                 <LineIcon name="chevron" size={12} className={showExcluded ? 'rotate-180' : ''} />
                 {showExcluded ? '收合' : `已排除 ${plan.excluded.length} 種食物`}
@@ -359,7 +359,7 @@ export default function MealPlanSection({
               {showExcluded && (
                 <ul className="mt-2 space-y-0.5">
                   {plan.excluded.map(item => (
-                    <li key={item.name} className="text-[11px] text-ink-soft">
+                    <li key={item.name} className="text-xs text-ink-soft">
                       · {item.name}：{item.reason}
                     </li>
                   ))}

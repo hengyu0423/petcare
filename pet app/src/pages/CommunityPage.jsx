@@ -59,7 +59,7 @@ function LineIcon({ name, size = 16, filled = false }) {
 }
 
 const fieldCls =
-  'w-full border border-sand rounded-xl px-3 py-2.5 text-sm bg-cream text-ink placeholder:text-ink-soft/60 focus:outline-none focus:ring-2 focus:ring-pine-700/35 focus:border-pine-700/40 focus:bg-plate transition-all'
+  'w-full border border-sand rounded-xl px-3 py-2.5 text-sm bg-cream text-ink placeholder:text-ink-soft focus:outline-none focus:ring-2 focus:ring-pine-700/35 focus:border-pine-700/40 focus:bg-plate transition-all'
 const labelCls = 'mb-1.5 block text-xs font-semibold text-ink-soft'
 const solidBtn =
   'inline-flex items-center justify-center gap-1.5 rounded-xl bg-honey px-4 py-2.5 text-sm font-extrabold text-pine-900 shadow-press transition-all hover:bg-honey-hover active:translate-y-[3px] active:shadow-none disabled:opacity-50'
@@ -118,7 +118,7 @@ function CommentSection({ postId, currentUserId }) {
                   {String(c.user_id) === String(currentUserId) && (
                     <button
                       onClick={() => deleteComment.mutate(c.id)}
-                      className="text-xs text-ink-soft/60 opacity-0 transition-opacity hover:text-clay group-hover:opacity-100"
+                      className="text-xs text-ink-soft opacity-0 transition-opacity hover:text-clay group-hover:opacity-100"
                     >
                       刪除
                     </button>
@@ -183,7 +183,7 @@ function PostCard({ post, currentUser, onDelete }) {
               <span className="text-xs text-ink-soft/80">{timeAgo(post.created_at)}</span>
               {post.pet_name && (
                 <>
-                  <span className="text-xs text-ink-soft/60">·</span>
+                  <span className="text-xs text-ink-soft">·</span>
                   <span className="inline-flex items-center gap-1 text-xs font-semibold text-pine-700">
                     {selectedPet}
                     {post.pet_name}
@@ -197,7 +197,7 @@ function PostCard({ post, currentUser, onDelete }) {
           <button
             onClick={() => { if (confirm('確定刪除這篇貼文？')) onDelete(post.id) }}
             aria-label="刪除貼文"
-            className="rounded-lg p-1.5 text-ink-soft/60 transition-colors hover:bg-clay-50 hover:text-clay"
+            className="rounded-lg p-1.5 text-ink-soft transition-colors hover:bg-clay-50 hover:text-clay"
           >
             <LineIcon name="trash" size={16} />
           </button>

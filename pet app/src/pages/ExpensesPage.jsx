@@ -17,7 +17,7 @@ const CATEGORIES = [
 const CAT_MAP = Object.fromEntries(CATEGORIES.map(c => [c.value, c.label]))
 
 const fieldCls =
-  'w-full border border-sand rounded-xl px-3 py-2.5 text-sm bg-cream text-ink placeholder:text-ink-soft/60 focus:outline-none focus:ring-2 focus:ring-pine-700/35 focus:border-pine-700/40 focus:bg-plate transition-all'
+  'w-full border border-sand rounded-xl px-3 py-2.5 text-sm bg-cream text-ink placeholder:text-ink-soft focus:outline-none focus:ring-2 focus:ring-pine-700/35 focus:border-pine-700/40 focus:bg-plate transition-all'
 
 const labelCls = 'mb-1.5 block text-[12px] font-semibold text-ink-soft'
 
@@ -106,7 +106,7 @@ function AddExpenseModal({ pets, onClose, onSave, saving }) {
                   key={cat.value}
                   type="button"
                   onClick={() => set('category', cat.value)}
-                  className={`inline-flex flex-col items-center gap-1 rounded-xl border px-2 py-2.5 text-[11px] font-semibold transition-colors ${
+                  className={`inline-flex flex-col items-center gap-1 rounded-xl border px-2 py-2.5 text-xs font-semibold transition-colors ${
                     form.category === cat.value
                       ? 'border-pine-700 bg-pine-800 text-warm'
                       : 'border-sand bg-cream text-ink-soft hover:border-pine-700/40'
@@ -240,7 +240,7 @@ export default function ExpensesPage() {
             <LineIcon name="wallet" size={16} />
           </span>
           <div>
-            <p className="text-[11px] text-ink-soft">總支出</p>
+            <p className="text-xs text-ink-soft">總支出</p>
             <p className="font-brand text-base font-extrabold tabular-nums text-pine-900">{twd(total)}</p>
           </div>
         </div>
@@ -289,7 +289,7 @@ export default function ExpensesPage() {
                 onClick={() => { if (confirm('確定刪除？')) deleteExpense.mutate(exp.id) }}
                 disabled={deleteExpense.isPending}
                 aria-label={`刪除 ${exp.title}`}
-                className="shrink-0 rounded-lg p-2 text-ink-soft/60 transition-colors hover:bg-clay-50 hover:text-clay disabled:opacity-50"
+                className="shrink-0 rounded-lg p-2 text-ink-soft transition-colors hover:bg-clay-50 hover:text-clay disabled:opacity-50"
               >
                 <LineIcon name="trash" size={16} />
               </button>

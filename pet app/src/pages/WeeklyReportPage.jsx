@@ -239,7 +239,7 @@ export default function WeeklyReportPage() {
                       <PetIcon species={selectedPet.species} breed={selectedPet.breed} size={32} className="h-8 w-8" />
                     </span>
                     <div className="min-w-0">
-                      <p className="font-mono text-[11px] font-bold tracking-[0.16em] text-lime">AI 健康週報</p>
+                      <p className="font-mono text-xs font-bold tracking-[0.16em] text-lime">AI 健康週報</p>
                       <h1 className="font-brand text-2xl font-extrabold leading-tight md:text-3xl">{selectedPet.name}</h1>
                       <p className="text-xs text-warm/80">{formatDate(weekStart)} ～ {formatDate(weekEnd)}</p>
                     </div>
@@ -289,7 +289,7 @@ export default function WeeklyReportPage() {
                   <div className={`${cardCls} overflow-hidden`}>
                     <div className="flex items-center justify-between gap-3 bg-pine-700 px-5 py-4 text-warm">
                       <div>
-                        <p className="mb-1 text-[11px] font-semibold text-honey">AI 分析結果</p>
+                        <p className="mb-1 text-xs font-semibold text-honey">AI 分析結果</p>
                         <p className="font-bold">{selectedPet.name} 的健康週報</p>
                       </div>
                       <span className="shrink-0 rounded-full bg-white/15 px-2.5 py-1 text-xs">
@@ -298,7 +298,7 @@ export default function WeeklyReportPage() {
                     </div>
                     <div className="p-4 sm:p-6 md:p-7">
                       <MarkdownReport text={displayReport} />
-                      <div className="mt-7 border-t border-hair pt-4 text-[11px] leading-5 text-ink-soft/80">
+                      <div className="mt-7 border-t border-hair pt-4 text-xs leading-5 text-ink-soft/80">
                         AI 週報依 PawCare 系統中的紀錄進行整理與分析；攝影機狀態屬於姿態與活動量推測，不等同醫療診斷。
                       </div>
                     </div>
@@ -358,10 +358,10 @@ export default function WeeklyReportPage() {
                         <div className="flex items-center justify-between gap-2">
                           <p className="text-sm font-bold text-pine-900">{formatDate(r.week_start)} ～ {formatDate(r.week_end)}</p>
                           {r.week_start && getDate(r.week_start) === weekStart && (
-                            <span className="shrink-0 rounded-full bg-pine-800 px-2 py-0.5 text-[10px] font-bold text-warm">目前</span>
+                            <span className="shrink-0 rounded-full bg-pine-800 px-2 py-0.5 text-xs font-bold text-warm">目前</span>
                           )}
                         </div>
-                        <p className="mt-1 text-[11px] text-ink-soft">生成於 {new Date(r.created_at).toLocaleDateString('zh-TW')}</p>
+                        <p className="mt-1 text-xs text-ink-soft">生成於 {new Date(r.created_at).toLocaleDateString('zh-TW')}</p>
                       </div>
                       <div className="px-4 py-3">
                         <p className="line-clamp-3 text-xs leading-relaxed text-ink-soft">{previewReport(r.report)}</p>

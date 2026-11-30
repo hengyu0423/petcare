@@ -1232,7 +1232,7 @@ export default function DietPage() {
       : null
 
   const inputCls =
-    'w-full rounded-xl border border-sand bg-cream px-3 py-2.5 text-sm text-ink transition-all placeholder:text-ink-soft/60 focus:border-pine-700/40 focus:bg-plate focus:outline-none focus:ring-2 focus:ring-pine-700/35'
+    'w-full rounded-xl border border-sand bg-cream px-3 py-2.5 text-sm text-ink transition-all placeholder:text-ink-soft focus:border-pine-700/40 focus:bg-plate focus:outline-none focus:ring-2 focus:ring-pine-700/35'
 
   return (
     <div className="flex h-full overflow-hidden">
@@ -1285,7 +1285,7 @@ export default function DietPage() {
             </span>
             <span className="min-w-0 flex-1">
               <span className="block text-sm font-bold text-pine-900">食物資料庫</span>
-              <span className="mt-0.5 block text-[11px] text-ink-soft">查看食物營養資訊</span>
+              <span className="mt-0.5 block text-xs text-ink-soft">查看食物營養資訊</span>
             </span>
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className="shrink-0 text-pine-700 transition-transform group-hover:translate-x-0.5">
               <path d="M5 12h14M13 6l6 6-6 6" />
@@ -1390,7 +1390,7 @@ export default function DietPage() {
                 >
                   {tab.label}
                   {tab.count > 0 && (
-                    <span className={`inline-flex h-[18px] min-w-[18px] items-center justify-center rounded-full px-1 text-[10px] font-bold ${
+                    <span className={`inline-flex h-[18px] min-w-[18px] items-center justify-center rounded-full px-1 text-xs font-bold ${
                       activeTab === tab.key
                         ? 'bg-lime text-pine-900'
                         : 'bg-honey-100 text-honey-text'
@@ -1500,7 +1500,7 @@ export default function DietPage() {
                     )}
                   </h2>
 
-                  <p className="text-xs text-ink-faint mt-1">
+                  <p className="text-xs text-ink-mute mt-1">
                     {editingRecord
                       ? '修改後會更新同一筆紀錄，不會重複新增'
                       : '可以使用圖片辨識或手動輸入'}
@@ -1547,7 +1547,7 @@ export default function DietPage() {
                       <PixelAssistant tile size={36} />
 
                       <div className="bubble-ai min-w-0 flex-1 p-3.5">
-                        <p className="font-mono text-[11px] font-bold tracking-[0.14em] text-honey-deep">系統推薦</p>
+                        <p className="font-mono text-xs font-bold tracking-[0.14em] text-honey-deep">系統推薦</p>
 
                         <p className="mt-1 text-sm font-bold text-pine-900">
                           {smartDiet.recommendation.title}
@@ -1635,7 +1635,7 @@ export default function DietPage() {
                           上傳食物圖片
                         </p>
 
-                        <p className="text-xs text-ink-faint mt-1">
+                        <p className="text-xs text-ink-mute mt-1">
                           JPG、PNG，最大 10MB
                         </p>
 
@@ -1725,7 +1725,7 @@ export default function DietPage() {
 
                           <div className="col-span-2 rounded-xl border border-hair bg-plate p-2.5">
 
-                            <p className="text-xs text-ink-faint">
+                            <p className="text-xs text-ink-mute">
                               食物
                             </p>
 
@@ -1737,7 +1737,7 @@ export default function DietPage() {
 
                           <div className="rounded-xl border border-hair bg-plate p-2.5">
 
-                            <p className="text-xs text-ink-faint">
+                            <p className="text-xs text-ink-mute">
                               估計份量
                             </p>
 
@@ -1751,7 +1751,7 @@ export default function DietPage() {
 
                           <div className="rounded-xl border border-hair bg-plate p-2.5">
 
-                            <p className="text-xs text-ink-faint">
+                            <p className="text-xs text-ink-mute">
                               熱量
                             </p>
 
@@ -1823,7 +1823,7 @@ export default function DietPage() {
                             className={inputCls}
                           />
 
-                          <p className="text-xs text-ink-faint mt-1">
+                          <p className="text-xs text-ink-mute mt-1">
                             如果 AI 估算不準，可以在這裡修改。
                           </p>
                         </div>
@@ -2142,13 +2142,13 @@ export default function DietPage() {
                 {previewNutrition?.calories != null && (
                   <div className="rounded-2xl bg-pine-800 px-4 py-3.5 text-paper">
                     <div className="flex items-center justify-between">
-                      <p className="font-mono text-[11px] font-bold tracking-[0.14em] text-lime">
+                      <p className="font-mono text-xs font-bold tracking-[0.14em] text-lime">
                         {aiResult ? 'AI 估算這餐熱量' : '這餐熱量'}
                       </p>
-                      {aiResult && <span className="text-xs text-paper/60">圖片估算</span>}
+                      {aiResult && <span className="text-xs text-paper/85">圖片估算</span>}
                     </div>
                     <p className="mt-1.5 font-brand text-3xl font-extrabold leading-none tabular-nums text-paper">
-                      <span className="text-base font-bold text-paper/70">約 </span>
+                      <span className="text-base font-bold text-paper/85">約 </span>
                       {previewNutrition.calories}
                       <span className="ml-1 font-mono text-sm font-bold text-lime">kcal</span>
                     </p>

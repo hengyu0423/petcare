@@ -52,20 +52,20 @@ function AdviceSources({ sources }) {
 
   return (
     <div className="mt-3 border-t border-pine-100 pt-3">
-      <p className="mb-1.5 flex items-center gap-1.5 text-[11px] font-bold text-pine-700">
+      <p className="mb-1.5 flex items-center gap-1.5 text-xs font-bold text-pine-700">
         <LineIcon name="book" size={13} />
         回答依據獸醫資料庫（{sources.length} 筆）
       </p>
       <ul className="space-y-1">
         {sources.map((item, index) => (
-          <li key={`${item.title}-${index}`} className="text-[11px] leading-relaxed text-ink-soft">
-            <span className="mr-1 font-mono text-ink-faint">{String(index + 1).padStart(2, '0')}</span>
+          <li key={`${item.title}-${index}`} className="text-xs leading-relaxed text-ink-soft">
+            <span className="mr-1 font-mono text-ink-mute">{String(index + 1).padStart(2, '0')}</span>
             {item.url ? (
               <a href={item.url} target="_blank" rel="noreferrer" className="font-semibold text-pine-700 hover:underline">
                 {item.title}
               </a>
             ) : item.title}
-            {item.source && <span className="text-ink-soft/70">（{item.source}）</span>}
+            {item.source && <span className="text-ink-soft">（{item.source}）</span>}
           </li>
         ))}
       </ul>
@@ -110,18 +110,18 @@ export default function DietAdviceTab({
           <h2 className="font-brand text-lg font-extrabold text-paper">
             AI 個人化<span className="text-lime">飲食建議</span>
           </h2>
-          <span className="rounded-full border border-white/20 bg-white/10 px-2.5 py-0.5 font-mono text-[10px] font-bold tracking-wider text-paper/75">
+          <span className="rounded-full border border-white/20 bg-white/10 px-2.5 py-0.5 font-mono text-xs font-bold tracking-wider text-paper/85">
             Powered by Groq
           </span>
         </div>
 
         <div className="relative mt-5">
-          <p className="font-mono text-[11px] font-bold tracking-[0.14em] text-lime">01 · 今日飲食分析</p>
-          <p className="mt-2 text-xs leading-relaxed text-paper/70">
+          <p className="font-mono text-xs font-bold tracking-[0.14em] text-lime">01 · 今日飲食分析</p>
+          <p className="mt-2 text-xs leading-relaxed text-paper/85">
             系統會讀取 {pet?.name || '這隻寵物'} 的寵物資料、
             {dateLabel}的飲食紀錄、每日建議範圍與健康紀錄，產生個人化建議。
           </p>
-          <div className="mt-3 flex flex-wrap gap-1.5 text-[11px] font-semibold text-paper">
+          <div className="mt-3 flex flex-wrap gap-1.5 text-xs font-semibold text-paper">
             <span className="rounded-full border border-white/15 bg-white/10 px-2.5 py-0.5">
               實際：<span className="font-mono tabular-nums">{hasData ? `${formatKcal(actualKcal)} kcal` : '尚無紀錄'}</span>
             </span>
@@ -153,7 +153,7 @@ export default function DietAdviceTab({
 
       {/* 主動提問 */}
       <div className="rounded-3xl border border-hair shadow-card bg-plate p-5">
-        <p className="font-mono text-[11px] font-bold tracking-[0.14em] text-honey-deep">02 · 主動提問</p>
+        <p className="font-mono text-xs font-bold tracking-[0.14em] text-honey-deep">02 · 主動提問</p>
         <p className="mt-1 text-xs leading-relaxed text-ink-soft">
           AI 會沿用同一份寵物資料、當日飲食、建議範圍與健康狀況回答。
         </p>
@@ -163,7 +163,7 @@ export default function DietAdviceTab({
               key={example}
               type="button"
               onClick={() => setAdviceQuestion(example)}
-              className="rounded-full border border-hair-strong bg-cream px-3 py-1 text-[11px] font-semibold text-pine-800 transition-colors hover:border-pine-700/40 hover:bg-warm"
+              className="rounded-full border border-hair-strong bg-cream px-3 py-1 text-xs font-semibold text-pine-800 transition-colors hover:border-pine-700/40 hover:bg-warm"
             >
               {example}
             </button>
@@ -181,7 +181,7 @@ export default function DietAdviceTab({
             }}
             placeholder="例如：今天可以增加雞胸肉嗎？"
             maxLength={200}
-            className="min-w-0 flex-1 rounded-xl border border-sand bg-cream px-3 py-2.5 text-sm text-ink placeholder:text-ink-soft/60 focus:border-pine-700/40 focus:bg-plate focus:outline-none"
+            className="min-w-0 flex-1 rounded-xl border border-sand bg-cream px-3 py-2.5 text-sm text-ink placeholder:text-ink-soft focus:border-pine-700/40 focus:bg-plate focus:outline-none"
           />
           <button
             type="button"
@@ -220,7 +220,7 @@ export default function DietAdviceTab({
         <div className="flex items-start gap-2.5">
           <PixelAssistant tile size={34} />
           <div className="bubble-ai min-w-0 flex-1 p-4">
-            <p className="mb-2 font-mono text-[11px] font-bold tracking-[0.14em] text-honey-deep">今日飲食分析</p>
+            <p className="mb-2 font-mono text-xs font-bold tracking-[0.14em] text-honey-deep">今日飲食分析</p>
             <div className="text-sm leading-relaxed text-ink" dangerouslySetInnerHTML={{ __html: adviceHtml(dietAdvice) }} />
             <AdviceSources sources={adviceSources} />
             <div className="mt-3 flex items-center justify-between gap-3 border-t border-pine-100 pt-3">
@@ -256,7 +256,7 @@ export default function DietAdviceTab({
         </div>
       )}
 
-      <p className="px-1 text-[11px] leading-relaxed text-ink-soft/80">
+      <p className="px-1 text-xs leading-relaxed text-ink-soft/80">
         若寵物出現持續嘔吐、腹瀉、呼吸困難或疑似中毒，請優先聯絡獸醫，不要只依賴飲食建議。
         <Link to="/health-consult" className="ml-1 font-bold text-pine-700 hover:underline">前往健康諮詢 →</Link>
       </p>

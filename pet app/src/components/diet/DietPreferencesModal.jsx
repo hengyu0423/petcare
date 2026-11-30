@@ -255,7 +255,7 @@ function PrefsForm({ pet, initial, onClose }) {
 
       {/* 最簡模式：只選餐數 */}
       <div>
-        <p className="mb-2 text-xs font-bold text-ink-soft"><span className="mr-2 font-mono text-[11px] text-honey-deep">01</span>一天餵幾餐</p>
+        <p className="mb-2 text-xs font-bold text-ink-soft"><span className="mr-2 font-mono text-xs text-honey-deep">01</span>一天餵幾餐</p>
 
         <div className="flex flex-wrap gap-2">
           {[2, 3, 4].map(n => (
@@ -302,8 +302,8 @@ function PrefsForm({ pet, initial, onClose }) {
           {/* 餐次時間與固定食物 */}
           <div>
             <div className="flex items-center justify-between mb-2">
-              <p className="text-xs font-bold text-ink-soft"><span className="mr-2 font-mono text-[11px] text-honey-deep">02</span>餐次時間與固定食物</p>
-              <span className="text-[11px] text-ink-soft/80">
+              <p className="text-xs font-bold text-ink-soft"><span className="mr-2 font-mono text-xs text-honey-deep">02</span>餐次時間與固定食物</p>
+              <span className="text-xs text-ink-soft/80">
                 {schedule.length} 餐
               </span>
             </div>
@@ -315,7 +315,7 @@ function PrefsForm({ pet, initial, onClose }) {
                   className="space-y-2 rounded-2xl border border-hair bg-cream p-3"
                 >
                   <div className="grid grid-cols-[20px_1fr_110px] items-center gap-2">
-                    <span className="font-mono text-[11px] font-bold tabular-nums text-honey-deep">
+                    <span className="font-mono text-xs font-bold tabular-nums text-honey-deep">
                       {String(index + 1).padStart(2, '0')}
                     </span>
                     <input
@@ -376,7 +376,7 @@ function PrefsForm({ pet, initial, onClose }) {
                       <button
                         type="button"
                         onClick={() => removeSlot(index)}
-                        className="text-[11px] text-clay hover:underline"
+                        className="text-xs text-clay hover:underline"
                       >
                         移除這一餐
                       </button>
@@ -397,14 +397,14 @@ function PrefsForm({ pet, initial, onClose }) {
             )}
 
             {scheduleInvalid && (
-              <p className="text-[11px] text-clay mt-2">
+              <p className="text-xs text-clay mt-2">
                 每一餐都需要名稱與時間，且至少要有 2 餐。
               </p>
             )}
           </div>
 
           <div>
-            <p className="mb-2 text-xs font-bold text-ink-soft"><span className="mr-2 font-mono text-[11px] text-honey-deep">03</span>主食偏好</p>
+            <p className="mb-2 text-xs font-bold text-ink-soft"><span className="mr-2 font-mono text-xs text-honey-deep">03</span>主食偏好</p>
             <div className="flex flex-wrap gap-2">
               {STAPLE_OPTIONS.map(o => (
                 <button
@@ -420,7 +420,7 @@ function PrefsForm({ pet, initial, onClose }) {
           </div>
 
           <div>
-            <p className="mb-2 text-xs font-bold text-ink-soft"><span className="mr-2 font-mono text-[11px] text-honey-deep">04</span>飲食目標</p>
+            <p className="mb-2 text-xs font-bold text-ink-soft"><span className="mr-2 font-mono text-xs text-honey-deep">04</span>飲食目標</p>
             <div className="flex flex-wrap gap-2">
               {GOAL_OPTIONS.map(o => (
                 <button
@@ -439,7 +439,7 @@ function PrefsForm({ pet, initial, onClose }) {
           </div>
 
           <div>
-            <p className="mb-2 text-xs font-bold text-ink-soft"><span className="mr-2 font-mono text-[11px] text-honey-deep">05</span>要避免的食物</p>
+            <p className="mb-2 text-xs font-bold text-ink-soft"><span className="mr-2 font-mono text-xs text-honey-deep">05</span>要避免的食物</p>
 
             <div className="flex gap-2">
               <input
@@ -492,7 +492,7 @@ function PrefsForm({ pet, initial, onClose }) {
           </div>
 
           <div>
-            <p className="mb-2 text-xs font-bold text-ink-soft"><span className="mr-2 font-mono text-[11px] text-honey-deep">06</span>其他備註</p>
+            <p className="mb-2 text-xs font-bold text-ink-soft"><span className="mr-2 font-mono text-xs text-honey-deep">06</span>其他備註</p>
             <textarea
               value={notes}
               onChange={e => setNotes(e.target.value)}

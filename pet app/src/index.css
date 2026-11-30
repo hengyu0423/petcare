@@ -38,7 +38,7 @@
   --color-clay:        #b4552f;  /* 警示：字 */
   --color-clay-50:     #fdf0ec;  /* 警示：底 */
   --color-clay-200:    #f3c2b8;  /* 警示：邊 */
-  --color-ink-mute:    #6f786e;
+  --color-ink-mute:    #667064;
   --color-ink-faint:   #8e978d;
   --color-ink-body:    #3f4a3f;  /* 內文深字 */
   --color-ink-ghost:   #b2b8ae;
@@ -67,6 +67,7 @@
   --color-alert:       #d94a3d;  /* 未讀數紅點 */
   --color-clay-100:    #f9d9d0;
   --color-lime-hover:  #e0f58a;
+  --color-lime-deep:   #6f8f17;  /* 荧光綠的邊線／圖形輪廓（對白底 3.67:1） */
   --color-warm-deep:   #f8efdd;  /* 側邊欄 hover 暖底 */
 
   /* ---- 陰影與圓角 ---- */
@@ -403,7 +404,7 @@
 
 
 /* ---- 首屏版：問候與日期疊在場景上，站著使用者自己的毛孩 ---- */
-.pixel-garden--tall { height: clamp(232px, 27vw, 300px); }
+.pixel-garden--tall { height: clamp(284px, 27vw, 300px); }
 .pixel-garden--tall .pixel-garden__cast { height: 25%; }
 
 .pixel-garden__hero {

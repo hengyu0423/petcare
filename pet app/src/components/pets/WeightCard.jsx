@@ -13,7 +13,7 @@ import {
 } from '../../lib/petInsights'
 
 const inputCls =
-  'w-full border border-sand rounded-xl px-3 py-2 text-sm bg-cream text-ink placeholder:text-ink-soft/60 focus:outline-none focus:ring-2 focus:ring-pine-700/35 focus:border-pine-700/40 focus:bg-plate transition-all'
+  'w-full border border-sand rounded-xl px-3 py-2 text-sm bg-cream text-ink placeholder:text-ink-soft focus:outline-none focus:ring-2 focus:ring-pine-700/35 focus:border-pine-700/40 focus:bg-plate transition-all'
 
 const BAND_FILL = { young: '#eaf1f4', adult: '#eef3ec', senior: '#fdf3e3' }
 const HISTORY_PREVIEW = 6
@@ -224,7 +224,7 @@ export default function WeightCard({ pet }) {
           </div>
 
           {effectiveMode === 'age' && (
-            <p className="mt-1 text-[10px] text-ink-soft/80">
+            <p className="mt-1 text-xs text-ink-soft/80">
               背景色是一般的生命階段參考（未滿 1 歲為幼年、7 歲起為高齡），與飲食計畫使用同一個標準。
             </p>
           )}
@@ -291,7 +291,7 @@ export default function WeightCard({ pet }) {
         {addWeight.isError && (
           <p role="alert" className="mt-2 text-xs text-clay">{errorText(addWeight.error)}</p>
         )}
-        <p className="mt-2 text-[11px] text-ink-soft/85">
+        <p className="mt-2 text-xs text-ink-soft/85">
           更新體重後，飲食管理的每日熱量建議也會跟著調整。同一天再記錄一次會取代原本那一筆。
         </p>
       </form>

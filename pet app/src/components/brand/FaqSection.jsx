@@ -14,7 +14,7 @@ export default function FaqSection({ id, title, intro, items }) {
         {items.map((it, i) => (
           <details key={it.q} className="faq-item group">
             <summary>
-              <span className="w-6 shrink-0 font-mono text-[11px] font-bold tabular-nums text-ink-faint">
+              <span className="w-6 shrink-0 font-mono text-xs font-bold tabular-nums text-ink-mute">
                 {String(i + 1).padStart(2, '0')}
               </span>
               <span className="flex-1 font-brand text-[15px] font-extrabold text-pine-900">{it.q}</span>

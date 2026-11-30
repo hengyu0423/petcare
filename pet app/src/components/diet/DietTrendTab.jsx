@@ -54,6 +54,14 @@ export default function DietTrendTab({
     )
   }
 
+  // 所有日期共用同一個刻度，這樣「建議範圍」的色帶在每一列都在同一個位置，才好上下比較
+  const commonCeiling = Math.max(
+    1,
+    ...days.map(d =>
+      Math.max(d.maxKcal != null ? Number(d.maxKcal) * 1.25 : 0, d.hasData ? Number(d.actualKcal) : 0)
+    )
+  )
+
   return (
     <div className="space-y-4">
       <div className="rounded-3xl border border-hair shadow-card bg-plate p-5 sm:p-6">
@@ -67,7 +75,7 @@ export default function DietTrendTab({
               <p className="mt-0.5 text-xs text-ink-soft">實際攝取與每日建議範圍（最低～最高）</p>
             </div>
           </div>
-          <span className="text-[11px] text-ink-soft/80">
+          <span className="text-xs text-ink-soft/80">
             {rangeRule || '建議範圍依體重與個別條件估算'}
           </span>
         </div>
@@ -89,9 +97,7 @@ export default function DietTrendTab({
             const isSelected = day.date === selectedDate
             const hasRange = day.minKcal !== null && day.maxKcal !== null
             const actual = day.hasData ? Number(day.actualKcal) : null
-            const ceiling = hasRange
-              ? Math.max(Number(day.maxKcal) * 1.25, actual || 0, 1)
-              : Math.max(actual || 0, 1)
+            const ceiling = commonCeiling
             const pos = value => Math.min(100, Math.max(0, (Number(value) / ceiling) * 100))
             return (
               <button
@@ -109,18 +115,18 @@ export default function DietTrendTab({
                   <span className="font-brand text-base font-extrabold tabular-nums text-pine-900">
                     {day.hasData ? formatKcal(day.actualKcal) : '—'}
                   </span>
-                  {day.hasData && <span className="ml-1 font-mono text-[10px] text-ink-mute">kcal</span>}
+                  {day.hasData && <span className="ml-1 font-mono text-xs text-ink-mute">kcal</span>}
                 </span>
                 <span className="min-w-[130px] flex-1">
-                  <span className="block font-mono text-[11px] tabular-nums text-ink-soft">
+                  <span className="block font-mono text-[13px] tabular-nums text-ink-body">
                     {hasRange
                       ? `${formatKcal(day.minKcal)}–${formatKcal(day.maxKcal)} kcal`
                       : '無建議範圍'}
                   </span>
-                  <span className="relative mt-1.5 block h-2 rounded-full bg-hair" aria-hidden="true">
+                  <span className="relative mt-2 block h-3 rounded-full bg-sand" aria-hidden="true">
                     {hasRange && (
                       <span
-                        className="absolute inset-y-0 rounded-full bg-lime/70"
+                        className="absolute inset-y-0 rounded-full border-2 border-lime-deep bg-lime"
                         style={{
                           left: `${pos(day.minKcal)}%`,
                           width: `${Math.max(pos(day.maxKcal) - pos(day.minKcal), 1)}%`
@@ -129,16 +135,16 @@ export default function DietTrendTab({
                     )}
                     {actual !== null && (
                       <span
-                        className="absolute top-1/2 h-4 w-1.5 -translate-y-1/2 rounded-full shadow-[0_0_0_2px_var(--color-plate)]"
+                        className="absolute top-1/2 h-5 w-2 -translate-y-1/2 rounded-full shadow-[0_0_0_2px_var(--color-plate)]"
                         style={{
-                          left: `calc(${pos(actual)}% - 3px)`,
+                          left: `calc(${pos(actual)}% - 4px)`,
                           backgroundColor: TICK_COLOR[day.status] || TICK_COLOR.no_data
                         }}
                       />
                     )}
                   </span>
                 </span>
-                <span className={`rounded-full border px-2 py-0.5 text-[11px] font-bold ${info.className}`}>
+                <span className={`w-[88px] shrink-0 rounded-full border px-2 py-1 text-center text-xs font-bold ${info.className}`}>
                   {info.label}
                 </span>
               </button>
@@ -147,7 +153,7 @@ export default function DietTrendTab({
         </div>
       </div>
 
-      <p className="px-1 text-[11px] leading-relaxed text-ink-soft/80">
+      <p className="px-1 text-xs leading-relaxed text-ink-soft/80">
         沒有紀錄的日期會顯示「—／無紀錄」，不會被算成 0 kcal。
         歷史建議範圍會保留當時的計算基準，體重更新不會改寫過去的判斷。
       </p>

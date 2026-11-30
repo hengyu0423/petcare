@@ -180,7 +180,7 @@ export default function DietTodayTab({
                       {record.food_name}
                     </p>
                     {record.meal_type && (
-                      <span className="inline-flex items-center gap-1 rounded-full bg-cream px-2 py-0.5 text-[10px] font-semibold text-ink-soft">
+                      <span className="inline-flex items-center gap-1 rounded-full bg-cream px-2 py-0.5 text-xs font-semibold text-ink-soft">
                         <LineIcon name={record.meal_type} size={12} />
                         {MEAL_LABEL[record.meal_type] || '自訂餐次'}
                       </span>
@@ -202,7 +202,7 @@ export default function DietTodayTab({
                     <span className="font-brand text-base font-extrabold tabular-nums text-pine-900">
                       {Number(record.calories).toFixed(0)}
                     </span>
-                    <span className="ml-1 font-mono text-[10px] text-ink-mute">kcal</span>
+                    <span className="ml-1 font-mono text-xs text-ink-mute">kcal</span>
                   </p>
                 )}
 
@@ -211,7 +211,7 @@ export default function DietTodayTab({
                   onClick={() => onEditRecord(record)}
                   title="編輯"
                   aria-label="編輯"
-                  className="shrink-0 rounded-lg p-1.5 text-ink-soft/50 transition-colors hover:bg-pine-50 hover:text-pine-700"
+                  className="shrink-0 rounded-lg p-1.5 text-ink-soft transition-colors hover:bg-pine-50 hover:text-pine-700"
                 >
                   <LineIcon name="pencil" size={16} />
                 </button>
@@ -225,7 +225,7 @@ export default function DietTodayTab({
                   }}
                   title="刪除"
                   aria-label="刪除"
-                  className="shrink-0 rounded-lg p-1.5 text-ink-soft/50 transition-colors hover:bg-clay-50 hover:text-clay"
+                  className="shrink-0 rounded-lg p-1.5 text-ink-soft transition-colors hover:bg-clay-50 hover:text-clay"
                 >
                   <LineIcon name="trash" size={16} />
                 </button>

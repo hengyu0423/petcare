@@ -34,7 +34,7 @@ export default function BrandPanel({ lines, sub, features, catSays, dogSays }) {
           <span className="block text-paper">{lines[0]}</span>
           <span className="block text-lime">{lines[1]}</span>
         </h1>
-        <p className="mt-3 text-xs text-paper/70 sm:text-sm">{sub}</p>
+        <p className="mt-3 text-xs text-paper/85 sm:text-sm">{sub}</p>
 
         {/* 三張半透明小卡片 */}
         <ul className="mt-6 grid gap-2.5">
@@ -44,7 +44,7 @@ export default function BrandPanel({ lines, sub, features, catSays, dogSays }) {
                 <PixelBullet />
                 <p className="font-brand text-sm font-extrabold text-paper">{f.t}</p>
               </div>
-              <p className="mt-1 pl-[24px] text-[11px] leading-relaxed text-paper/65 lg:text-xs">{f.d}</p>
+              <p className="mt-1 pl-[24px] text-xs leading-relaxed text-paper/85 lg:text-xs">{f.d}</p>
             </li>
           ))}
         </ul>

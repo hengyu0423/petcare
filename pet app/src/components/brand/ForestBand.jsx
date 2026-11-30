@@ -12,7 +12,7 @@ export default function ForestBand({ id, lines, sub, cta, cards }) {
             <span className="block">{lines[0]}</span>
             <span className="block text-lime">{lines[1]}</span>
           </h2>
-          <p className="mt-4 max-w-sm text-sm leading-relaxed text-paper/70">{sub}</p>
+          <p className="mt-4 max-w-sm text-sm leading-relaxed text-paper/85">{sub}</p>
           <Link
             to={cta.to}
             className="btn-lime mt-6 inline-flex items-center gap-2 rounded-xl bg-lime px-5 py-3 font-brand text-sm font-extrabold text-pine-900"
@@ -33,7 +33,7 @@ export default function ForestBand({ id, lines, sub, cta, cards }) {
               >
                 <PixelBullet />
                 <p className="mt-3 font-brand text-[15px] font-extrabold text-paper">{c.t}</p>
-                <p className="mt-1 text-xs leading-relaxed text-paper/65">{c.d}</p>
+                <p className="mt-1 text-xs leading-relaxed text-paper/85">{c.d}</p>
               </Link>
             </li>
           ))}

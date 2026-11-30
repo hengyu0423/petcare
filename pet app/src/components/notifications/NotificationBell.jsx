@@ -216,12 +216,12 @@ function NotificationRow({ notification, onOpen, onDelete }) {
           </p>
 
           <div className="mt-1 flex items-center gap-2">
-            <p className="text-[11px] text-ink-soft/75">
+            <p className="text-xs text-ink-soft">
               {n.petName ? `${n.petName}・` : ''}
               {timeAgo(n.createdAt)}
             </p>
 
-            <span className="ml-auto shrink-0 text-[11px] font-semibold text-pine-700/80">
+            <span className="ml-auto shrink-0 text-xs font-semibold text-pine-700/80">
               查看 ›
             </span>
           </div>
@@ -421,7 +421,7 @@ export default function NotificationBell() {
 
         {/* 1. 重要提醒：健康/週報/餵食，永遠不會被自動刪除 */}
         {important.length > 0 && (
-          <p className="px-4 pb-1 pt-3 font-mono text-[11px] font-bold tracking-[0.14em] text-honey-deep">
+          <p className="px-4 pb-1 pt-3 font-mono text-xs font-bold tracking-[0.14em] text-honey-deep">
             重要提醒
           </p>
         )}
@@ -459,7 +459,7 @@ export default function NotificationBell() {
                 strokeLinecap="round"
                 strokeLinejoin="round"
                 aria-hidden="true"
-                className={`shrink-0 text-ink-faint transition-transform ${showCamera ? 'rotate-180' : ''}`}
+                className={`shrink-0 text-ink-mute transition-transform ${showCamera ? 'rotate-180' : ''}`}
               >
                 <path d="M6 9l6 6 6-6" />
               </svg>
@@ -468,7 +468,7 @@ export default function NotificationBell() {
             {showCamera && (
               <>
                 <div className="flex items-start justify-between gap-2 bg-paper px-4 py-2">
-                  <p className="text-[11px] leading-snug text-ink-soft">
+                  <p className="text-xs leading-snug text-ink-soft">
                     只是鏡頭有沒有看到寵物的記錄，
                     超過 {CAMERA_RETENTION_DAYS} 天會自動清掉。
                     {camera.length >= CAMERA_LIST_LIMIT &&
@@ -483,7 +483,7 @@ export default function NotificationBell() {
                         clearCamera()
                       }
                     }}
-                    className="shrink-0 text-[11px] font-bold text-clay hover:underline"
+                    className="shrink-0 text-xs font-bold text-clay hover:underline"
                   >
                     清除全部
                   </button>
