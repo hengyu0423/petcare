@@ -15,6 +15,7 @@
 //   GEMINI_API_KEY          既有
 //   GEMINI_EMBEDDING_MODEL  預設 gemini-embedding-001
 //   KB_ENABLED              設成 false 可整個關閉檢索
+//   KB_HYBRID_ENABLED       設成 true 啟用混合檢索，預設 false（待驗證後再開）
 //   KB_TOP_K                最多放進 prompt 的知識段數，預設 4
 //   KB_MAX_DISTANCE         餘弦距離上限，預設 0.33。
 //                           依 22 題實測：相關題第 1 名最大 0.279；
@@ -24,6 +25,15 @@
 //   KB_RELATIVE_MARGIN      只保留「距離不超過第 1 名 + 此值」的段落，預設 0.07。
 //                           實測相關與不相關段落的距離很接近（常差不到 0.1），
 //                           只靠上限濾不掉同主題旁邊的雜訊，所以再加相對門檻。
+//   KB_KEYWORD_MAX_DISTANCE  關鍵字撈回的語意距離上限，預設 0.40（比 0.33 寬，
+//                           但仍擋掉完全不相干的內容）。
+//
+// 混合檢索（KB_HYBRID_ENABLED=true）說明：
+//   中文沒有空格，pg_trgm 的 word_similarity 對長句容易失靈，所以改用
+//   STRPOS 子串比對 + IDF 加權：把問題切成 2～4 字 n-gram，出現在超過
+//   25% 文件裡的通用詞（貓咪、狗狗、可以…）直接丟棄，稀疏詞（葡萄、
+//   尿不出來…）給高權重。再與向量結果做 chunk 級 RRF 融合，最後才按
+//   document 去重（保留真正命中的那個切片）。不需要安裝 pg_trgm。
 // ======================================================
 
 const { GoogleGenAI } = require('@google/genai')
@@ -36,17 +46,32 @@ const EMBEDDING_DIM = 768
 const DEFAULTS = {
   topK: 4,
   maxDistance: 0.33,
-  relativeMargin: 0.07
+  relativeMargin: 0.07,
+  keywordMaxDistance: 0.40
+}
+
+function readNum(envVal, fallback) {
+  const n = Number(envVal)
+  return envVal !== undefined && envVal !== '' && Number.isFinite(n)
+    ? n
+    : fallback
 }
 
 // 每次呼叫時才讀環境變數（方便測試腳本臨時覆寫）
 function getConfig() {
   return {
     enabled: process.env.KB_ENABLED !== 'false',
-    topK: Number(process.env.KB_TOP_K || DEFAULTS.topK),
-    maxDistance: Number(process.env.KB_MAX_DISTANCE || DEFAULTS.maxDistance),
-    relativeMargin: Number(
-      process.env.KB_RELATIVE_MARGIN || DEFAULTS.relativeMargin
+    // 預設關閉：0.33 / 0.07 是純向量實測調出來的，混合檢索要先对照驗證再開
+    hybridEnabled: process.env.KB_HYBRID_ENABLED === 'true',
+    topK: readNum(process.env.KB_TOP_K, DEFAULTS.topK),
+    maxDistance: readNum(process.env.KB_MAX_DISTANCE, DEFAULTS.maxDistance),
+    relativeMargin: readNum(
+      process.env.KB_RELATIVE_MARGIN,
+      DEFAULTS.relativeMargin
+    ),
+    keywordMaxDistance: readNum(
+      process.env.KB_KEYWORD_MAX_DISTANCE,
+      DEFAULTS.keywordMaxDistance
     )
   }
 }
@@ -55,6 +80,7 @@ function getConfig() {
 const MAX_CHARS_PER_ITEM = 600
 
 let ai = null
+let auditTableMissingWarned = false
 
 function getAi() {
   if (!ai) {
@@ -71,6 +97,25 @@ function normalize(values) {
 
 function toVectorLiteral(values) {
   return '[' + values.join(',') + ']'
+}
+
+// 把問題切成 2～4 字 n-gram。
+// 中文沒有空格，不能靠「标点拆短句」；實測整句（13～16 字）的
+// word_similarity 只有 0.07～0.13，短詞（葡萄、尿不出來）才有 0.6～1.0。
+function extractQueryGrams(text) {
+  const s = String(text || '')
+    .replace(/\s+/g, '')
+    .slice(0, 120)
+
+  const grams = new Set()
+  for (let n = 2; n <= 4; n++) {
+    for (let i = 0; i + n <= s.length; i++) {
+      const gram = s.slice(i, i + n)
+      if (/^[\u4e00-\u9fa5a-zA-Z0-9]+$/.test(gram)) grams.add(gram)
+    }
+  }
+
+  return [...grams].slice(0, 40)
 }
 
 // taskType：文件用 RETRIEVAL_DOCUMENT，使用者問題用 RETRIEVAL_QUERY
@@ -103,10 +148,153 @@ async function embedTexts(texts, taskType) {
   })
 }
 
+// 純向量查詢（KB_HYBRID_ENABLED=false 時使用；回傳欄位與混合檢索一致）
+async function queryVectorOnly(vecLiteral, speciesFilter, limitCount) {
+  const result = await pool.query(
+    `
+    SELECT
+      c.id,
+      d.id AS doc_id,
+      d.slug,
+      d.title,
+      d.category,
+      d.severity_hint,
+      d.source_name,
+      d.source_url,
+      c.content,
+      (c.embedding <=> $1::vector) AS distance,
+      0::float8 AS kw_score,
+      0::float8 AS max_idf,
+      0::int AS gram_hits,
+      NULL::bigint AS vec_rank,
+      NULL::bigint AS kw_rank,
+      0::float8 AS chunk_rrf
+    FROM kb_chunks c
+    JOIN kb_documents d ON d.id = c.document_id
+    WHERE d.is_active
+      AND c.embedding IS NOT NULL
+      AND ($2::text IS NULL OR d.species IN ($2::text, 'both'))
+    ORDER BY c.embedding <=> $1::vector
+    LIMIT $3
+    `,
+    [vecLiteral, speciesFilter, limitCount]
+  )
+  return result.rows
+}
+
+// 混合檢索：STRPOS 子串 + IDF（過濾高頻通用詞）+ chunk 級 RRF，
+// 最後才用 DISTINCT ON 取每份文件得分最高的那個切片（不會丟掉命中的段落）。
+// 註：目前切片數在百筆等級，CTE 精確掃描耗時 < 10ms；不需要 pg_trgm 與 GIN 索引。
+async function queryHybrid(vecLiteral, speciesFilter, grams, cfg, limitCount) {
+  const result = await pool.query(
+    `
+    WITH active_docs AS (
+      SELECT id FROM kb_documents WHERE is_active
+    ),
+    corpus AS (
+      SELECT COUNT(*)::int AS total_docs FROM active_docs
+    ),
+    gram_df AS (
+      SELECT g.gram,
+             COUNT(DISTINCT c.document_id)::int AS df
+      FROM unnest($3::text[]) AS g(gram)
+      LEFT JOIN kb_chunks c
+        ON c.document_id IN (SELECT id FROM active_docs)
+       AND strpos(c.content, g.gram) > 0
+      GROUP BY g.gram
+    ),
+    grams AS (
+      SELECT gd.gram,
+             LN((SELECT total_docs FROM corpus)::float / NULLIF(gd.df, 0)) AS idf
+      FROM gram_df gd
+      WHERE gd.df > 0
+        AND gd.df <= (SELECT CEIL(total_docs * 0.25) FROM corpus)
+    ),
+    chunk_kw AS (
+      SELECT c.id,
+             SUM(g.idf)::float8 AS kw_score,
+             MAX(g.idf)::float8 AS max_idf,
+             COUNT(*)::int AS gram_hits
+      FROM kb_chunks c
+      JOIN grams g ON strpos(c.content, g.gram) > 0
+      WHERE c.document_id IN (SELECT id FROM active_docs)
+      GROUP BY c.id
+    ),
+    base AS (
+      SELECT
+        c.id,
+        d.id AS doc_id,
+        d.slug,
+        d.title,
+        d.category,
+        d.severity_hint,
+        d.source_name,
+        d.source_url,
+        c.content,
+        (c.embedding <=> $1::vector) AS distance,
+        COALESCE(k.kw_score, 0)::float8 AS kw_score,
+        COALESCE(k.max_idf, 0)::float8 AS max_idf,
+        COALESCE(k.gram_hits, 0)::int AS gram_hits
+      FROM kb_chunks c
+      JOIN kb_documents d ON d.id = c.document_id
+      LEFT JOIN chunk_kw k ON k.id = c.id
+      WHERE d.is_active
+        AND c.embedding IS NOT NULL
+        AND ($2::text IS NULL OR d.species IN ($2::text, 'both'))
+    ),
+    vec_chunks AS (
+      SELECT id,
+             ROW_NUMBER() OVER (ORDER BY distance ASC) AS vec_rank
+      FROM base
+      ORDER BY distance ASC
+      LIMIT $5
+    ),
+    kw_chunks AS (
+      SELECT id,
+             ROW_NUMBER() OVER (ORDER BY kw_score DESC, distance ASC) AS kw_rank
+      FROM base
+      WHERE (gram_hits >= 2
+             OR max_idf >= (SELECT LN(total_docs::float / 10) FROM corpus))
+        AND distance <= $4::float8
+      ORDER BY kw_score DESC, distance ASC
+      LIMIT $5
+    ),
+    scored AS (
+      SELECT b.*,
+             v.vec_rank,
+             k.kw_rank,
+             (
+               COALESCE(1.0 / (60 + v.vec_rank), 0.0) +
+               COALESCE(1.0 / (60 + k.kw_rank), 0.0)
+             )::float8 AS chunk_rrf
+      FROM base b
+      LEFT JOIN vec_chunks v ON v.id = b.id
+      LEFT JOIN kw_chunks k ON k.id = b.id
+      WHERE v.id IS NOT NULL OR k.id IS NOT NULL
+    ),
+    dedup AS (
+      SELECT DISTINCT ON (doc_id) *
+      FROM scored
+      ORDER BY doc_id, chunk_rrf DESC, distance ASC
+    )
+    SELECT
+      id, doc_id, slug, title, category, severity_hint,
+      source_name, source_url, content, distance,
+      kw_score, max_idf, gram_hits, vec_rank, kw_rank, chunk_rrf
+    FROM dedup
+    ORDER BY chunk_rrf DESC, distance ASC
+    LIMIT $5
+    `,
+    [vecLiteral, speciesFilter, grams, cfg.keywordMaxDistance, limitCount]
+  )
+  return result.rows
+}
+
 // ------------------------------------------------------
 // 檢索
 //   species：'dog' | 'cat'（其他值或空值則不過濾）
 //   傳回每份文件最相關的一段，依距離由近到遠。
+//   回傳項目額外附帶 matchSource（'vector' | 'keyword' | 'hybrid'）。
 // ------------------------------------------------------
 async function retrieveKnowledge({ question, species, limit }) {
   const cfg = getConfig()
@@ -117,49 +305,61 @@ async function retrieveKnowledge({ question, species, limit }) {
   if (!text) return []
 
   try {
-    const [vec] = await embedTexts([text.slice(0, 600)], 'RETRIEVAL_QUERY')
+    const clippedText = text.slice(0, 600)
+    const [vec] = await embedTexts([clippedText], 'RETRIEVAL_QUERY')
 
+    const vecLiteral = toVectorLiteral(vec)
     const speciesFilter =
       species === 'dog' || species === 'cat' ? species : null
+    // 混合模式有向量 + 關鍵字兩路候選，放回數要放大，
+    // 否則 RRF 排序會把排名稍後的向量結果擠出限制之外
+    const limitCount = cfg.hybridEnabled ? topK * 5 : topK * 3
 
-    const result = await pool.query(
-      `
-      SELECT
-        d.id,
-        d.slug,
-        d.title,
-        d.category,
-        d.severity_hint,
-        d.source_name,
-        d.source_url,
-        c.content,
-        (c.embedding <=> $1::vector) AS distance
-      FROM kb_chunks c
-      JOIN kb_documents d ON d.id = c.document_id
-      WHERE d.is_active
-        AND c.embedding IS NOT NULL
-        AND ($2::text IS NULL OR d.species IN ($2::text, 'both'))
-      ORDER BY c.embedding <=> $1::vector
-      LIMIT $3
-      `,
-      [toVectorLiteral(vec), speciesFilter, topK * 3]
-    )
+    let rows
+    if (cfg.hybridEnabled) {
+      rows = await queryHybrid(
+        vecLiteral,
+        speciesFilter,
+        extractQueryGrams(clippedText),
+        cfg,
+        limitCount
+      )
+    } else {
+      rows = await queryVectorOnly(vecLiteral, speciesFilter, limitCount)
+    }
 
-    // 每份文件只留最相關的一段
+    // 每份文件只留得分最高的一段（混合模式在 SQL 已用 DISTINCT ON 處理；
+    // 純向量模式要在這裡按 doc_id 去重，否則同篇不同切片會重複出現）
     const seen = new Set()
     const candidates = []
 
-    for (const row of result.rows) {
-      if (seen.has(row.id)) continue
-      seen.add(row.id)
+    for (const row of rows) {
+      if (seen.has(row.doc_id)) continue
+      seen.add(row.doc_id)
 
       const distance = Number(row.distance)
+      const kwSim = Number(row.kw_score || 0)
+      const hitVector = distance <= cfg.maxDistance
+      const hitKeyword =
+        row.kw_rank !== null &&
+        row.kw_rank !== undefined &&
+        distance <= cfg.keywordMaxDistance
+
       if (seen.size <= 5) {
-        console.log(`[KB] ${row.slug} distance=${distance.toFixed(3)}`)
+        console.log(
+          `[KB] ${row.slug} dist=${distance.toFixed(3)} kw=${kwSim.toFixed(2)} rrf=${Number(row.chunk_rrf || 0).toFixed(4)}`
+        )
       }
 
-      // 1) 絕對上限：太遠的一律不要（例如與寵物無關的問題）
-      if (distance > cfg.maxDistance) continue
+      // 1) 絕對門檻：向量未過 0.33、關鍵字未過（或語意距離 > 0.40）一律淘汰
+      if (!hitVector && !hitKeyword) continue
+
+      const matchSource =
+        hitVector && hitKeyword
+          ? 'hybrid'
+          : hitKeyword
+            ? 'keyword'
+            : 'vector'
 
       candidates.push({
         slug: row.slug,
@@ -169,15 +369,24 @@ async function retrieveKnowledge({ question, species, limit }) {
         sourceName: row.source_name,
         sourceUrl: row.source_url,
         content: row.content,
-        distance
+        distance,
+        matchSource
       })
     }
 
-    // 2) 相對門檻：只留跟第 1 名距離差不多的，濾掉同主題旁邊的雜訊
-    //    （結果已依距離由近到遠排序）
-    const best = candidates.length ? candidates[0].distance : null
+    if (candidates.length === 0) return []
+
+    // 2) 相對門檻：以所有候選中真正的最大向量相似度為基準（不受 RRF 排序干擾）
+    //    純向量命中維持 <= best + 0.07；關鍵字命中額外放寬 0.05（仍受 0.40 絕對上限約束）
+    const bestDistance = Math.min(...candidates.map(c => c.distance))
     const items = candidates
-      .filter(item => item.distance <= best + cfg.relativeMargin)
+      .filter(item => {
+        const margin =
+          item.matchSource === 'vector'
+            ? cfg.relativeMargin
+            : cfg.relativeMargin + 0.05
+        return item.distance <= bestDistance + margin
+      })
       .slice(0, topK)
 
     return items
@@ -293,6 +502,59 @@ async function resolveSourceSlugs(slugs) {
     })
 }
 
+// ------------------------------------------------------
+// 審計日誌（Fire-and-forget，不阻塞聊天主流程）
+// ------------------------------------------------------
+function logKbAuditAsync({
+  petId = null,
+  species = null,
+  userQuery,
+  kbItems = [],
+  triggeredGuards = [],
+  latencyMs = null
+}) {
+  const matchedSlugs = kbItems.map(i => i.slug).filter(Boolean)
+  const matchSources = kbItems.map(i => i.matchSource || 'vector')
+  const topDistance =
+    kbItems.length > 0
+      ? Math.min(...kbItems.map(i => Number(i.distance)))
+      : null
+
+  pool
+    .query(
+      `
+      INSERT INTO kb_audit_logs (
+        pet_id, species, user_query, matched_slugs,
+        match_sources, top_distance, triggered_guards, latency_ms
+      )
+      VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+      `,
+      [
+        petId ? String(petId) : null,
+        species || null,
+        String(userQuery || '').slice(0, 1000),
+        matchedSlugs,
+        matchSources,
+        topDistance,
+        triggeredGuards,
+        Number.isFinite(latencyMs) ? Math.round(latencyMs) : null
+      ]
+    )
+    .catch(err => {
+      // migration 還沒跑（42P01）時只警告一次，避免每則回覆都洗版
+      if (err.code === '42P01') {
+        if (!auditTableMissingWarned) {
+          auditTableMissingWarned = true
+          console.warn(
+            '[KB Audit] 尚無 kb_audit_logs 資料表，已略過審計寫入（請執行 sql/2026-11-kb-hybrid-and-audit.sql）。'
+          )
+        }
+        return
+      }
+      console.error('[KB Audit] 寫入審計日誌失敗：', err.message)
+    })
+}
+
 module.exports = {
   DEFAULTS,
   getConfig,
@@ -300,7 +562,9 @@ module.exports = {
   EMBEDDING_DIM,
   embedTexts,
   toVectorLiteral,
+  extractQueryGrams,
   retrieveKnowledge,
   formatKnowledgeForPrompt,
-  resolveSourceSlugs
+  resolveSourceSlugs,
+  logKbAuditAsync
 }

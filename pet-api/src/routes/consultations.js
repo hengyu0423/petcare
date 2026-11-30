@@ -6,9 +6,10 @@ const Groq = require('groq-sdk')
 const {
   retrieveKnowledge,
   formatKnowledgeForPrompt,
-  resolveSourceSlugs
+  resolveSourceSlugs,
+  logKbAuditAsync
 } = require('../services/knowledge')
-const { addFastingNotice } = require('../services/replyGuards')
+const { applyReplyGuards } = require('../services/replyGuards')
 const { buildLitterBoxBlock } = require('../services/litterBoxContext')
 const { buildFollowups } = require('../services/followups')
 
@@ -622,6 +623,8 @@ router.get('/pet/:petId', async (req, res) => {
 
 router.post('/ai', async (req, res) => {
   try {
+    const startedAt = Date.now()
+
     const {
       systemPrompt,
       messages,
@@ -1134,10 +1137,27 @@ healthEvent 欄位：
 
 
     // ==================================================
-    // 內容提到「禁食、暫停進食」時，補上依獸醫指示的提醒
+    // 回覆後處理防護：禁食 / 限水 / 催吐 / 人用藥 / 急症就醫
+    // 以 finalSeverity 為急症依據，知識庫分級為輔，避免問題關鍵字誤觸。
     // ==================================================
 
-    content = addFastingNotice(content)
+    const guarded = applyReplyGuards(content, {
+      question: latestUserText,
+      kbItems: knowledge,
+      finalSeverity
+    })
+
+    content = guarded.content
+
+    // 非同步寫入審計日誌，不阻塞回覆（資料表不存在時只警告一次）
+    logKbAuditAsync({
+      petId,
+      species: petSpecies,
+      userQuery: latestUserText,
+      kbItems: knowledge,
+      triggeredGuards: guarded.triggeredGuards,
+      latencyMs: Date.now() - startedAt
+    })
 
 
     // ==================================================
