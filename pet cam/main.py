@@ -1,14 +1,23 @@
 import os
 
-# 一定要放在 import cv2 前面
+# 一定要放在 import cv2 / torch 前面
 os.environ["OPENCV_FFMPEG_CAPTURE_OPTIONS"] = "rtsp_transport;tcp"
 os.environ["OPENCV_VIDEOIO_DEBUG"] = "1"
+# 限制執行緒數：不放的話 OpenCV/FFmpeg + PyTorch 會各開一堆執行緒，
+# 兩個攝影機同時跑就把 CPU 吃滿（實測每個 process 用到 7 核心）
+for _var in ("OMP_NUM_THREADS", "OPENBLAS_NUM_THREADS", "MKL_NUM_THREADS"):
+    os.environ[_var] = os.environ.get(_var, "2")
 
 import cv2
 import math
 import time
 import threading
 import requests
+import torch
+
+# 程式層級再限制一次（環境變數在某些 PyTorch 版本不會生效）
+cv2.setNumThreads(2)
+torch.set_num_threads(2)
 
 from contextlib import asynccontextmanager
 from collections import deque, Counter
@@ -33,16 +42,50 @@ CAMERA_SOURCE = "rtsp://nigel1:nigel123@nigel-petcam.asuscomm.com:554/stream2"
 # 16 = dog
 PET_CLASSES = [0, 1]
 
+# YOLO 執行裝置：auto = 有 NVIDIA 顯卡就用 GPU（cuda），沒有就退回 CPU
+YOLO_DEVICE = os.environ.get("PET_YOLO_DEVICE", "auto")
+
 # YOLO
 model = YOLO("./runs/petv1/weights/best.pt")
 
+# 把模型搬到 GPU（如果環境變數指定 auto 且顯卡可用）
+if YOLO_DEVICE == "auto":
+    YOLO_DEVICE = "cuda" if torch.cuda.is_available() else "cpu"
+
 try:
+    model.to(YOLO_DEVICE)
     print("🧠 YOLO 執行裝置：", model.device)
-except Exception:
-    pass
+except Exception as err:
+    print(f"⚠️ 無法使用 {YOLO_DEVICE}，退回 CPU：", err)
+    YOLO_DEVICE = "cpu"
+    model.to("cpu")
+    print("🧠 YOLO 執行裝置：", model.device)
 
 # Node.js API
 PET_API_URL = os.environ.get("PET_API_URL", "http://localhost:4000")
+
+# =========================================================
+# CPU 用量調整（兩台攝影機同時跑時特別有用）
+#
+# YOLO 的計算量大約和 imgsz 的平方成正比：
+#   640 → 416 約省 58%，640 → 320 約省 75%
+# 貓狗在畫面中通常夠大，416 仍然認得出來；
+# 若 CPU 還是太高可再調成 320（PET_YOLO_IMGSZ=320）。
+#
+# 串流畫面縮小 + 降低 JPEG 品質也能省不少編碼時間，
+# 但不影響YOLO 判斷（畫框是畫在縮小前的原圖上）。
+# =========================================================
+YOLO_IMGSZ = int(os.environ.get("PET_YOLO_IMGSZ", "640"))
+STREAM_WIDTH = int(os.environ.get("PET_STREAM_WIDTH", "0"))  # 0 = 不縮小，保留原始 1280x720
+STREAM_QUALITY = int(os.environ.get("PET_STREAM_QUALITY", "95"))
+
+# 處理幀率：預設不限速（原始行為）；只有 CPU 太高時才設 PET_PROCESS_FPS 限制
+PROCESS_FPS = float(os.environ.get("PET_PROCESS_FPS", "0"))
+FRAME_INTERVAL = 1.0 / PROCESS_FPS if PROCESS_FPS > 0 else 0
+# 漏偵測診斷間隔：預設 5 秒（原始行為）
+MISSING_DEBUG_INTERVAL = float(
+    os.environ.get("PET_MISSING_DEBUG_INTERVAL", "5")
+)
 
 # =========================================================
 # 攝影機身分設定（以 Camera ID 和 User ID 為單位，不綁定 Pet ID）
@@ -425,6 +468,10 @@ class LatestFrameReader:
 
     def _run(self):
         while not self.stopped and not stop_event.is_set():
+            # 節流 RTSP 解碼：沒限制的話 FFmpeg 會以最快速度解碼每一幀，
+            # 單單解碼就吃掉好幾核心（實測每個 process 用到 7 核心）
+            decode_started_at = time.time()
+
             success, frame = self.cap.read()
 
             if not success:
@@ -434,6 +481,11 @@ class LatestFrameReader:
             with self.lock:
                 self.frame = frame
                 self.frame_id += 1
+
+            if FRAME_INTERVAL > 0:
+                elapsed = time.time() - decode_started_at
+                if elapsed < FRAME_INTERVAL:
+                    time.sleep(FRAME_INTERVAL - elapsed)
 
     def read(self, timeout=5.0):
         start = time.time()
@@ -567,6 +619,9 @@ def camera_worker():
             and
             not stop_event.is_set()
         ):
+            # 限制處理幀率（記錄開始時間，迴圈末尾補足間隔）
+            loop_started_at = time.time()
+
             success, frame = reader.read()
 
             # =============================================
@@ -610,6 +665,9 @@ def camera_worker():
                     frame,
                     conf=0.5,
                     classes=PET_CLASSES,
+                    imgsz=YOLO_IMGSZ,
+                    device=YOLO_DEVICE,
+                    iou=0.5,  # NMS：抑制同一隻寵物的重疊框
                     verbose=False,
                 )
                 infer_times.append(time.time() - infer_start)
@@ -631,16 +689,44 @@ def camera_worker():
                 )
                 continue
 
-            # YOLO 畫框
-            annotated_frame = results[0].plot()
+            # YOLO 畫框：只畫信心最高的一隻，避免同一隻貓出現兩個框
+            boxes = results[0].boxes
+            if boxes is not None and len(boxes) > 0:
+                # 找出信心最高的框（原始 results 仍保留給下方分析用）
+                best_idx = int(boxes.conf.argmax())
+                top_box = boxes[best_idx]
+                top_xyxy = top_box.xyxy[0].cpu().numpy().astype(int)
+                top_conf = float(top_box.conf[0])
+                top_cls = int(top_box.cls[0])
+                top_name = model.names.get(top_cls, "pet")
+
+                annotated_frame = frame.copy()
+                cv2.rectangle(
+                    annotated_frame,
+                    (int(top_xyxy[0]), int(top_xyxy[1])),
+                    (int(top_xyxy[2]), int(top_xyxy[3])),
+                    (0, 255, 0),
+                    2,
+                )
+                cv2.putText(
+                    annotated_frame,
+                    f"{top_name} {top_conf:.2f}",
+                    (int(top_xyxy[0]), max(int(top_xyxy[1]) - 8, 20)),
+                    cv2.FONT_HERSHEY_SIMPLEX,
+                    0.7,
+                    (0, 255, 0),
+                    2,
+                )
+            else:
+                annotated_frame = frame.copy()
 
             pet_found = False
 
             # =============================================
-            # 找寵物
+            # 找寵物（只分析信心最高的那一框）
             # =============================================
 
-            for box in results[0].boxes:
+            for box in [boxes[best_idx]] if (boxes is not None and len(boxes) > 0) else []:
                 pet_found = True
                 now = datetime.now()
 
@@ -777,13 +863,19 @@ def camera_worker():
                     not_detected_since = now
 
                 # 診斷：主偵測沒結果時，低門檻再檢查一次（不改主偵測 conf=0.5）
-                if time.time() - last_miss_debug_time >= 5:
+                # 第二次推論很吃 CPU，間隔拉長到 30 秒（可用環境變數調整／設 0 關閉）
+                if (
+                    MISSING_DEBUG_INTERVAL > 0
+                    and time.time() - last_miss_debug_time >= MISSING_DEBUG_INTERVAL
+                ):
                     last_miss_debug_time = time.time()
                     try:
                         debug_results = model(
                             frame,
                             conf=0.05,
                             classes=PET_CLASSES,
+                            imgsz=YOLO_IMGSZ,
+                            device=YOLO_DEVICE,
                             verbose=False,
                         )
                         debug_boxes = debug_results[0].boxes
@@ -876,14 +968,31 @@ def camera_worker():
             # JPG
             # =============================================
 
+            # 串流畫面縮小再編碼，減輕 CPU（畫框已在原圖上，縮小不影響判斷）
+            stream_frame = annotated_frame
+            if STREAM_WIDTH > 0 and stream_frame.shape[1] > STREAM_WIDTH:
+                ratio = STREAM_WIDTH / stream_frame.shape[1]
+                stream_frame = cv2.resize(
+                    stream_frame,
+                    (STREAM_WIDTH, int(stream_frame.shape[0] * ratio)),
+                    interpolation=cv2.INTER_AREA,
+                )
+
             ret, buffer = cv2.imencode(
                 ".jpg",
-                annotated_frame,
+                stream_frame,
+                [int(cv2.IMWRITE_JPEG_QUALITY), STREAM_QUALITY],
             )
 
             if ret:
                 with frame_lock:
                     latest_jpeg = buffer.tobytes()
+
+            # 補足到目標幀率，避免無節制地解碼／推論／編碼
+            if FRAME_INTERVAL > 0:
+                elapsed = time.time() - loop_started_at
+                if elapsed < FRAME_INTERVAL:
+                    time.sleep(FRAME_INTERVAL - elapsed)
 
         # =============================================
         # 斷線

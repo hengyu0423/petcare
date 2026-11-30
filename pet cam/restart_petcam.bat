@@ -2,8 +2,19 @@
 title PawCare PetCam (auto-restart)
 cd /d "%~dp0"
 
-rem 記錄寫入線上 API（不分本機/網頁端，同一個資料庫；只開 petcam 也能記錄）
+rem Backend API URL
 set "PET_API_URL=https://pet-api-orcin.vercel.app"
+
+rem Keep original imgsz (640) and unlimited FPS - GPU handles inference now.
+rem Only set these if CPU is high on a machine without GPU:
+rem   set "PET_YOLO_IMGSZ=416"
+rem   set "PET_PROCESS_FPS=10"
+
+rem GPU: auto uses NVIDIA CUDA if available, otherwise CPU
+set "PET_YOLO_DEVICE=auto"
+
+rem Limit OpenMP threads so the two cameras do not fight over all CPU cores
+set "OMP_NUM_THREADS=2"
 
 :loop
 echo [%date% %time%] Starting pet cam (main.py)...

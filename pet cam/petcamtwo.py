@@ -1,3 +1,4 @@
+import contextlib
 import json
 import os
 import queue
@@ -6,19 +7,46 @@ import threading
 from datetime import datetime
 from pathlib import Path
 
-import cv2
-import requests
-from ultralytics import YOLO
-
 # 強制 RTSP 使用 TCP 傳輸，配合路由器設定並避免跨網路畫面花屏或斷線
 os.environ["OPENCV_FFMPEG_CAPTURE_OPTIONS"] = "rtsp_transport;tcp"
+# 限制執行緒數：不放的話 OpenCV/FFmpeg + PyTorch 會各開一堆執行緒，
+# 兩個攝影機同時跑就把 CPU 吃滿（實測每個 process 用到 7 核心）
+for _var in ("OMP_NUM_THREADS", "OPENBLAS_NUM_THREADS", "MKL_NUM_THREADS"):
+    os.environ[_var] = os.environ.get(_var, "2")
+
+import cv2
+import requests
+import torch
+import uvicorn
+from fastapi import FastAPI
+from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import StreamingResponse
+from ultralytics import YOLO
+
+# 程式層級再限制一次（環境變數在某些版本不會生效）
+cv2.setNumThreads(2)
+torch.set_num_threads(2)
 
 # ==========================================
 # 1. 基本設定
 # ==========================================
 CAMERA_SOURCE = "rtsp://nigelchen:Nigel123@nigel-petcam.asuscomm.com:8554/stream2"
 
+# YOLO 執行裝置：auto = 有 NVIDIA 顯卡就用 GPU（cuda），沒有就退回 CPU
+YOLO_DEVICE = os.environ.get("PET_YOLO_DEVICE", "auto")
 model = YOLO("./runs/petv1/weights/best.pt")
+
+if YOLO_DEVICE == "auto":
+    YOLO_DEVICE = "cuda" if torch.cuda.is_available() else "cpu"
+
+try:
+    model.to(YOLO_DEVICE)
+    print(f"模型載入完成！執行裝置：{model.device}")
+except Exception as err:
+    print(f"⚠️ 無法使用 {YOLO_DEVICE}，退回 CPU：", err)
+    YOLO_DEVICE = "cpu"
+    model.to("cpu")
+    print(f"模型載入完成！執行裝置：{model.device}")
 
 # 類別設定：0 = cats, 1 = dogs
 PET_CLASSES = [0, 1]
@@ -31,7 +59,22 @@ CONF_THRESHOLD = float(os.environ.get("PET_CONF", "0.55"))
 # Node.js 後端 API 網址
 PET_API_URL = os.environ.get("PET_API_URL", "http://localhost:4000")
 CAMERA_ID = os.environ.get("PET_CAM_ID", "cam2")
+CAMERA_NAME = os.environ.get("PET_CAM_NAME", "Camera 2 · 貓砂盆")
 STATS_REFRESH_SECONDS = 10  # 多久跟後端同步一次今日統計
+
+# 給網頁即時監控用的影像服務（跟 main.py 的 8000 分開，避免搶同一個 port）
+CAMERA_API_HOST = os.environ.get("PET_CAM_TWO_HOST", "0.0.0.0")
+CAMERA_API_PORT = int(os.environ.get("PET_CAM_TWO_PORT", "8001"))
+
+# CPU 用量調整（跟 main.py 一樣）
+# YOLO 計算量大約和 imgsz 平方成正比：640 → 416 約省 58%，→ 320 約省 75%
+YOLO_IMGSZ = int(os.environ.get("PET_YOLO_IMGSZ", "640"))
+STREAM_WIDTH = int(os.environ.get("PET_STREAM_WIDTH", "0"))  # 0 = 不縮小，保留原始 1280x720
+STREAM_QUALITY = int(os.environ.get("PET_STREAM_QUALITY", "95"))
+
+# 處理幀率：預設不限速（原始行為）；只有 CPU 太高時才設 PET_PROCESS_FPS 限制
+PROCESS_FPS = float(os.environ.get("PET_PROCESS_FPS", "0"))
+FRAME_INTERVAL = 1.0 / PROCESS_FPS if PROCESS_FPS > 0 else 0
 
 # ==========================================
 # 1-1. 如廁偵測的把關條件
@@ -49,9 +92,9 @@ STATS_REFRESH_SECONDS = 10  # 多久跟後端同步一次今日統計
 
 # (1) 位置：貓的框必須主要落在貓砂盆範圍內（人走過去、貓路過都不算）
 #     格式是正規化座標 [x1, y1, x2, y2]（0~1）。
-#     執行時按 b 可以用滑鼠框出貓砂盆，結果存到 litter_box_roi.json，
-#     下次啟動自動讀取；也可以用環境變數
-#     LITTER_BOX_ROI="0.30,0.45,0.85,1.00" 直接指定。
+#     用環境變數 LITTER_BOX_ROI="0.30,0.45,0.85,1.00" 指定，
+#     或直接編輯 litter_box_roi.json（格式 [x1, y1, x2, y2]，0~1），
+#     下次啟動自動讀取。
 ROI_FILE = Path(__file__).resolve().parent / "litter_box_roi.json"
 
 
@@ -416,38 +459,6 @@ def draw_roi(frame):
     cv2.rectangle(frame, point1, point2, (0, 160, 255), 2)
 
 
-def pick_roi(frame):
-    """按 b：用滑鼠框出貓砂盆範圍，存檔後立刻生效。"""
-    global LITTER_BOX_ROI
-
-    frame_h, frame_w = frame.shape[:2]
-    pick_window = "框出貓砂盆範圍（按 Enter 確認 / 按 C 取消）"
-
-    x, y, width, height = cv2.selectROI(pick_window, frame)
-    cv2.destroyWindow(pick_window)
-
-    print("已關閉框選視窗，請用滑鼠點一下主視窗才能繼續操作按鍵。")
-
-    if width <= 0 or height <= 0:
-        print("已取消，維持原本的貓砂盆範圍。")
-        return
-
-    LITTER_BOX_ROI = [
-        x / frame_w,
-        y / frame_h,
-        (x + width) / frame_w,
-        (y + height) / frame_h,
-    ]
-
-    try:
-        with open(ROI_FILE, "w", encoding="utf-8") as file:
-            json.dump([round(value, 4) for value in LITTER_BOX_ROI], file)
-
-        print(f"已設定貓砂盆範圍並存到 {ROI_FILE.name}：{LITTER_BOX_ROI}")
-    except Exception as err:
-        print(f"已設定貓砂盆範圍（儲存失敗：{err}）：{LITTER_BOX_ROI}")
-
-
 class LitterBoxTracker:
     """
     貓砂盆進出的判斷狀態。
@@ -565,11 +576,164 @@ class LitterBoxTracker:
 
 
 # ==========================================
+# 2-2. 網頁即時監控 API
+#
+# 這個程式原本只有本機的 OpenCV 視窗，網頁看不到。
+# 這裡多開一個跟 main.py 一樣的 MJPEG 服務（預設 8001），
+# 前端「即時監控」切到 Camera 2 時就是連這個 port。
+# ==========================================
+
+frame_lock = threading.Lock()
+latest_jpeg = None
+latest_frame_at = 0.0
+
+live_status_lock = threading.Lock()
+live_status = {
+    "detected": False,
+    "catInBox": False,
+    "stayingSeconds": 0.0,
+    "confidence": 0.0,
+    "lastSeenTimestamp": None,
+    "cameraConnected": False,
+    "cameraError": "",
+}
+
+app = FastAPI(title="PawCare Camera 2")
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["*"],
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
+
+
+def generate_frames():
+    while True:
+        with frame_lock:
+            frame = latest_jpeg
+
+        if frame is not None:
+            yield (
+                b"--frame\r\n"
+                b"Content-Type: image/jpeg\r\n\r\n"
+                + frame
+                + b"\r\n"
+            )
+
+        # 跟 main.py 一樣約 10 FPS，夠順又不會吃太多 CPU
+        time.sleep(0.1)
+
+
+@app.get("/video_feed")
+def video_feed():
+    return StreamingResponse(
+        generate_frames(),
+        media_type="multipart/x-mixed-replace; boundary=frame",
+    )
+
+
+@app.get("/status")
+def get_status():
+    now = time.time()
+
+    with live_status_lock:
+        snapshot = dict(live_status)
+
+    with frame_lock:
+        frame_at = latest_frame_at
+
+    with stats_lock:
+        stats = dict(today_stats)
+
+    # 超過 10 秒沒有新畫面就當作斷線（避免狀態卡在「已連線」）
+    connected = snapshot["cameraConnected"] and (now - frame_at) < 10
+
+    last_seen_ts = snapshot.get("lastSeenTimestamp")
+    last_seen = (
+        datetime.fromtimestamp(last_seen_ts).astimezone().isoformat()
+        if last_seen_ts
+        else None
+    )
+
+    # 有偵測到貓時不算「離開」，避免畫面明明有貓卻顯示已離開很久
+    if snapshot["detected"] or not last_seen_ts:
+        missing_seconds = 0
+    else:
+        missing_seconds = int(max(0, now - last_seen_ts))
+
+    staying = snapshot["stayingSeconds"]
+
+    if snapshot["catInBox"]:
+        behavior = "在貓砂盆內"
+        mood = "如廁中"
+    elif staying > 0:
+        behavior = f"停留確認中 {staying:.0f}/{MIN_DWELL_SECONDS:.0f} 秒"
+        mood = "觀察"
+    else:
+        behavior = "不在貓砂盆範圍"
+        mood = "未偵測"
+
+    return {
+        "cameraId": CAMERA_ID,
+        "cameraName": CAMERA_NAME,
+        "detected": snapshot["detected"],
+        "detectedType": "cat",
+        "behavior": behavior,
+        "mood": mood,
+        "confidence": round(snapshot["confidence"] * 100),
+        "aspectRatio": 0.0,
+        "movement": 0,
+        "lastSeenAt": last_seen,
+        "missingSince": last_seen if not snapshot["detected"] else None,
+        "missingSeconds": missing_seconds,
+        "missingMinutes": missing_seconds // 60,
+        "cameraConnected": connected,
+        "cameraError": snapshot["cameraError"],
+        "isLitterBoxCamera": True,
+        "litterBox": {
+            "inBox": snapshot["catInBox"],
+            "stayingSeconds": round(staying, 1),
+            "minDwellSeconds": MIN_DWELL_SECONDS,
+            "catCount": stats["catCount"],
+            "urine24h": stats["urine24h"],
+            "poop24h": stats["poop24h"],
+            "level": stats["level"],
+        },
+    }
+
+
+@app.get("/camera-status")
+def get_camera_status():
+    with live_status_lock:
+        return {
+            "connected": live_status["cameraConnected"],
+            "error": live_status["cameraError"],
+        }
+
+
+class _QuietUvicornServer(uvicorn.Server):
+    # 這個 server 跑在背景執行緒，不能安裝 signal handler。
+    # 新版 uvicorn 會自動跳過；這裡覆寫一次，舊版也不會出錯。
+    def capture_signals(self):
+        return contextlib.nullcontext()
+
+    def install_signal_handlers(self):
+        pass
+
+
+def start_api_server():
+    config = uvicorn.Config(
+        app,
+        host=CAMERA_API_HOST,
+        port=CAMERA_API_PORT,
+        log_level="warning",
+    )
+    _QuietUvicornServer(config).run()
+
+
+# ==========================================
 # 3. 載入 YOLO 模型與初始化今日計數
 # ==========================================
-print("正在載入 YOLO 模型...")
-print(f"模型載入完成！執行裝置：{model.device}")
-
 current_date = time.strftime("%Y-%m-%d")
 
 tracker = LitterBoxTracker()
@@ -598,21 +762,23 @@ else:
     print("  截圖樣品：已關閉（PET_SNAPSHOTS=0）")
 
 if LITTER_BOX_ROI is None:
-    print("⚠️ 還沒有設定貓砂盆範圍，人走過去也可能被記錄。")
-    print("   執行時按 b 用滑鼠框出貓砂盆，誤判會明顯減少。")
+    print("ℹ️ 未設定貓砂盆範圍，以整個畫面判斷（攝影機離貓砂盆很近時通常沒問題）。")
 
 # 啟動時先跟後端拿今天的次數與停留時間（資料庫統計，重啟不會歸零）
 refresh_stats()
 threading.Thread(target=stats_loop, daemon=True).start()
 
-# ==========================================
-# 4. 連線攝影機並開啟即時辨識視窗
-# ==========================================
-window_name = "Tapo C210 (Q: Quit | R: Refresh | B: 框貓砂盆範圍)"
+# 網頁即時監控用的影像服務（http://localhost:8001/video_feed）
+threading.Thread(target=start_api_server, daemon=True).start()
+print(f"📺 網頁監控服務：http://localhost:{CAMERA_API_PORT}/video_feed")
 
-cv2.namedWindow(window_name, cv2.WINDOW_NORMAL)
-cv2.resizeWindow(window_name, 960, 540)
-
+# ==========================================
+# 4. 連線攝影機（畫面改由網頁監控顯示，不開本機視窗）
+#
+# ROI 設定方式（不用本機視窗也能設）：
+#   1. 環境變數 LITTER_BOX_ROI="0.30,0.45,0.85,1.00"
+#   2. 直接編輯 litter_box_roi.json（格式 [x1, y1, x2, y2]，0~1）
+# ==========================================
 cap = cv2.VideoCapture(CAMERA_SOURCE, cv2.CAP_FFMPEG)
 # 減少緩衝區延遲，讓畫面更即時
 cap.set(cv2.CAP_PROP_BUFFERSIZE, 1)
@@ -621,8 +787,15 @@ print(
     f"正在連線至 Tapo C210 串流...（日期：{current_date}｜"
     f"今日累計：{today_stats['catCount']} 次）"
 )
+print("💡 畫面請到網頁「即時監控 → Camera 2」觀看（本機不開視窗）")
+
+# 最近一次看到貓的時間（給網頁狀態用）
+last_seen_timestamp = None
 
 while True:
+    # 限制處理幀率（記錄開始時間，迴圈末尾補足間隔）
+    loop_started_at = time.time()
+
     # 檢查是否跨日（過午夜 00:00 顯示自動歸零；資料庫以日期分開統計）
     today = time.strftime("%Y-%m-%d")
     if today != current_date:
@@ -635,11 +808,20 @@ while True:
     # 若跨網路連線暫時中斷，自動嘗試重新連線
     if not ret or frame is None:
         print("暫時無法取得畫面，2 秒後嘗試重新連線...")
+
+        with live_status_lock:
+            live_status["cameraConnected"] = False
+            live_status["cameraError"] = "無法取得攝影機畫面，正在重新連線"
+
         cap.release()
         time.sleep(2)
         cap = cv2.VideoCapture(CAMERA_SOURCE, cv2.CAP_FFMPEG)
         cap.set(cv2.CAP_PROP_BUFFERSIZE, 1)
         continue
+
+    with live_status_lock:
+        live_status["cameraConnected"] = True
+        live_status["cameraError"] = ""
 
     frame_h, frame_w = frame.shape[:2]
     current_time = time.time()
@@ -658,19 +840,47 @@ while True:
         source=frame,
         classes=PET_CLASSES,
         conf=CONF_THRESHOLD,
+        imgsz=YOLO_IMGSZ,
+        device=YOLO_DEVICE,
+        iou=0.5,  # NMS：抑制同一隻貓的重疊框
         verbose=False
     )
 
     # 只留位置、大小都合理的貓框（人走過去、陰影通常在這裡就被擋掉）
     cat_box, cat_confidence, reject_reason = find_cat_box(results, frame_w, frame_h)
 
-    # 截圖要用有框與貓砂盆範圍的畫面，所以先把辨識結果畫出來
-    annotated_frame = results[0].plot()
+    # 只畫信心最高的框，避免同一隻貓出現兩個框
+    boxes = results[0].boxes
+    annotated_frame = frame.copy()
+    if boxes is not None and len(boxes) > 0:
+        best_idx = int(boxes.conf.argmax())
+        best_box = boxes[best_idx]
+        xyxy = best_box.xyxy[0].cpu().numpy().astype(int)
+        conf = float(best_box.conf[0])
+        cls = int(best_box.cls[0])
+        name = model.names.get(cls, "pet")
+        cv2.rectangle(
+            annotated_frame,
+            (int(xyxy[0]), int(xyxy[1])),
+            (int(xyxy[2]), int(xyxy[3])),
+            (0, 255, 0),
+            2,
+        )
+        cv2.putText(
+            annotated_frame,
+            f"{name} {conf:.2f}",
+            (int(xyxy[0]), max(int(xyxy[1]) - 8, 20)),
+            cv2.FONT_HERSHEY_SIMPLEX,
+            0.7,
+            (0, 255, 0),
+            2,
+        )
     draw_roi(annotated_frame)
 
     # 記著最後一張有貓的畫面，停留太短被擋掉時要存的是這一張
     if cat_box is not None or reject_reason is not None:
         last_cat_frame = annotated_frame.copy()
+        last_seen_timestamp = current_time
 
     event = tracker.update(cat_box, current_time)
 
@@ -741,6 +951,18 @@ while True:
 
     staying = tracker.staying_seconds(current_time)
 
+    # 更新給網頁用的即時狀態
+    with live_status_lock:
+        live_status.update({
+            "detected": cat_box is not None or reject_reason is not None,
+            "catInBox": tracker.in_box,
+            "stayingSeconds": staying,
+            "confidence": float(cat_confidence),
+            "lastSeenTimestamp": last_seen_timestamp,
+            "cameraConnected": True,
+            "cameraError": "",
+        })
+
     if tracker.in_box:
         state_text = "In Litter Box"
     elif tracker.streak_started_at is not None:
@@ -777,38 +999,42 @@ while True:
 
     cv2.putText(
         annotated_frame,
-        f"ROI: {'set' if LITTER_BOX_ROI else 'NOT SET - press B'} | conf {CONF_THRESHOLD}",
+        f"ROI: {'set' if LITTER_BOX_ROI else 'full frame'} | conf {CONF_THRESHOLD}",
         (20, 108),
         cv2.FONT_HERSHEY_SIMPLEX,
         0.6,
-        (0, 200, 255) if LITTER_BOX_ROI else (0, 0, 255),
+        (0, 200, 255),
         2
     )
 
-    # 顯示在視窗中
-    cv2.imshow(window_name, annotated_frame)
+    # 串流畫面縮小再編碼，減輕 CPU（畫框已在原圖上，縮小不影響判斷）
+    stream_frame = annotated_frame
+    if STREAM_WIDTH > 0 and stream_frame.shape[1] > STREAM_WIDTH:
+        ratio = STREAM_WIDTH / stream_frame.shape[1]
+        stream_frame = cv2.resize(
+            stream_frame,
+            (STREAM_WIDTH, int(stream_frame.shape[0] * ratio)),
+            interpolation=cv2.INTER_AREA,
+        )
 
-    # 按鍵控制：q/ESC 結束、r 重新整理統計、b 框貓砂盆範圍、x 清除範圍
-    key = cv2.waitKey(1) & 0xFF
-    if key == ord("q") or key == 27:
-        # 貓還在貓砂盆裡就離開程式時，補送一次 leave，避免留下開著的紀錄
-        if tracker.in_box:
-            send_leave_sync()
-        print("結束監控程式")
-        break
-    elif key == ord("b"):
-        pick_roi(annotated_frame)
-    elif key == ord("x"):
-        LITTER_BOX_ROI = None
-        print("已清除貓砂盆範圍，目前會以整個畫面判斷（不建議）。")
-    elif key == ord("r"):
-        refresh_stats()
-        with stats_lock:
-            print(
-                f"已重新整理：尿尿 {today_stats['urine24h']} 次、"
-                f"大便 {today_stats['poop24h']} 次，"
-                f"排泄狀況：{today_stats['level']}"
-            )
+    # 壓成 JPEG 給網頁的 MJPEG 串流用
+    encoded, buffer = cv2.imencode(
+        ".jpg",
+        stream_frame,
+        [int(cv2.IMWRITE_JPEG_QUALITY), STREAM_QUALITY],
+    )
+    if encoded:
+        with frame_lock:
+            latest_jpeg = buffer.tobytes()
+            latest_frame_at = current_time
+
+    # 補足到目標幀率，避免無節制地解碼／推論／編碼
+    if FRAME_INTERVAL > 0:
+        elapsed = time.time() - loop_started_at
+        if elapsed < FRAME_INTERVAL:
+            time.sleep(FRAME_INTERVAL - elapsed)
+
+    # 不再開本機視窗，畫面由網頁 MJPEG 串流顯示
 
 cap.release()
-cv2.destroyAllWindows()
+print("結束監控程式")

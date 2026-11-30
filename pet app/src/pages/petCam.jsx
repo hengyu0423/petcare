@@ -10,7 +10,18 @@ import {
 } from '../lib/cameraTimeline'
 
 const CAMERA_API = import.meta.env.VITE_CAMERA_API_URL || 'http://localhost:8000'
+// 貓砂盆攝影機（petcamtwo.py）的影像服務，預設 8001
+const CAMERA_TWO_API =
+  import.meta.env.VITE_CAMERA_TWO_API_URL || 'http://localhost:8001'
 const API = '/api'
+
+// 即時監控可以切換的攝影機：
+//   Camera 1：行為監控（main.py，8000）
+//   Camera 2：貓砂盆（petcamtwo.py，8001）
+const CAMERAS = [
+  { id: 'cam_1', name: 'Camera 1', api: CAMERA_API, kind: 'behavior' },
+  { id: 'cam2', name: 'Camera 2 · 貓砂盆', api: CAMERA_TWO_API, kind: 'litter' }
+]
 const authHeaders = () => {
   const token = localStorage.getItem('paw-token')
   return token ? { Authorization: `Bearer ${token}` } : {}
@@ -140,11 +151,40 @@ export default function PetCam({ cameraId: cameraIdProp } = {}) {
   // 通知鈴鐺跳過來時可能帶 ?camera=xxx，用來看對應那台相機的畫面；
   // 沒帶（正常的菜單進入）就一樣是 Camera 1。
   const [searchParams] = useSearchParams()
-  const cameraId = cameraIdProp || searchParams.get('camera') || 'cam_1'
+  const initialCameraId = cameraIdProp || searchParams.get('camera') || 'cam_1'
+
+  // 用左右箭頭切換攝影機（Camera 1 ↔ Camera 2 貓砂盆）
+  const [cameraIndex, setCameraIndex] = useState(() => {
+    const index = CAMERAS.findIndex(item => item.id === initialCameraId)
+    return index >= 0 ? index : 0
+  })
+  const camera = CAMERAS[cameraIndex]
+  const cameraId = camera.id
+
+  // 切換時一起清掉上一台的狀態，避免畫面短暫顯示錯的內容
+  const switchCamera = step => {
+    const next = (cameraIndex + step + CAMERAS.length) % CAMERAS.length
+    const nextCamera = CAMERAS[next]
+
+    setCameraIndex(next)
+    setCameraError(false)
+    setStatusLoaded(false)
+    setStatus(prev => ({
+      ...prev,
+      cameraId: nextCamera.id,
+      cameraName: nextCamera.name,
+      detected: false,
+      behavior: '讀取中...',
+      mood: '讀取中...',
+      confidence: 0,
+      cameraConnected: undefined,
+      litterBox: null
+    }))
+  }
 
   const [status, setStatus] = useState({
-    cameraId: 'cam_1',
-    cameraName: 'Camera 1',
+    cameraId: camera.id,
+    cameraName: camera.name,
     detected: false,
     detectedType: 'pet',
     behavior: '讀取中...',
@@ -168,12 +208,12 @@ export default function PetCam({ cameraId: cameraIdProp } = {}) {
   const [timelineLoading, setTimelineLoading] = useState(false)
 
   // ==============================
-  // 即時攝影機狀態
+  // 即時攝影機狀態（跟著目前選到的攝影機切換服務）
   // ==============================
   useEffect(() => {
     const fetchStatus = async () => {
       try {
-        const res = await fetch(`${CAMERA_API}/status`)
+        const res = await fetch(`${camera.api}/status`)
         if (!res.ok) throw new Error(`HTTP ${res.status}`)
         setStatus(await res.json())
         setServiceReachable(true)
@@ -187,7 +227,7 @@ export default function PetCam({ cameraId: cameraIdProp } = {}) {
     fetchStatus()
     const timer = setInterval(fetchStatus, 1000)
     return () => clearInterval(timer)
-  }, [])
+  }, [camera.api, camera.id, camera.name])
   // ==========================================
   // 今日寵物進出貓砂次數
   // ==========================================
@@ -379,7 +419,7 @@ export default function PetCam({ cameraId: cameraIdProp } = {}) {
           className="mb-0"
           badge={
             <span className="rounded-full border border-honey-200 bg-honey-50 px-2.5 py-0.5 text-xs font-bold text-honey-text">
-              {status.cameraName || 'Camera 1'}
+              {status.cameraName || camera.name}
             </span>
           }
         />
@@ -402,11 +442,12 @@ export default function PetCam({ cameraId: cameraIdProp } = {}) {
                   {frameLabel}
                 </span>
               </div>
-              <div className="flex aspect-video w-full items-center justify-center overflow-hidden rounded-2xl bg-pine-900">
+              <div className="relative flex aspect-video w-full items-center justify-center overflow-hidden rounded-2xl bg-pine-900">
                 {!cameraError ? (
                   <img
-                    src={`${CAMERA_API}/video_feed`}
-                    alt="寵物即時監控"
+                    key={camera.id}
+                    src={`${camera.api}/video_feed`}
+                    alt={`${camera.name} 即時監控`}
                     className="h-full w-full object-contain"
                     onLoad={() => setCameraError(false)}
                     onError={() => setCameraError(true)}
@@ -418,19 +459,55 @@ export default function PetCam({ cameraId: cameraIdProp } = {}) {
                     </span>
                     <p className="mt-3 text-sm font-semibold">無法載入攝影機畫面</p>
                     <p className="mt-2 text-xs text-warm/70">
-                      請確認 Python 攝影機服務是否正在運作
+                      {camera.kind === 'litter'
+                        ? '請確認 petcamtwo.py 是否正在運作（預設 port 8001）'
+                        : '請確認 Python 攝影機服務是否正在運作'}
                     </p>
                   </div>
                 )}
+
+                {/* 左右箭頭：切換下一台／上一台攝影機 */}
+                {CAMERAS.length > 1 && (
+                  <>
+                    <button
+                      type="button"
+                      onClick={() => switchCamera(-1)}
+                      aria-label="切換到上一台攝影機"
+                      className="absolute left-2 top-1/2 z-10 flex h-10 w-10 -translate-y-1/2 items-center justify-center rounded-full border border-white/25 bg-pine-900/70 text-paper shadow-lg backdrop-blur transition hover:bg-pine-900/95 focus:outline-none focus-visible:ring-2 focus-visible:ring-lime"
+                    >
+                      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                        <path d="m15 5-7 7 7 7" />
+                      </svg>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => switchCamera(1)}
+                      aria-label="切換到下一台攝影機"
+                      className="absolute right-2 top-1/2 z-10 flex h-10 w-10 -translate-y-1/2 items-center justify-center rounded-full border border-white/25 bg-pine-900/70 text-paper shadow-lg backdrop-blur transition hover:bg-pine-900/95 focus:outline-none focus-visible:ring-2 focus-visible:ring-lime"
+                    >
+                      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                        <path d="m9 5 7 7-7 7" />
+                      </svg>
+                    </button>
+                  </>
+                )}
+
+                <div className="pointer-events-none absolute bottom-2 left-1/2 -translate-x-1/2 rounded-full bg-pine-900/75 px-2.5 py-1 font-mono text-[11px] font-bold tracking-widest text-paper">
+                  {cameraIndex + 1} / {CAMERAS.length}
+                </div>
               </div>
               <div className="mt-3 space-y-1 px-1.5">
                 {liveAvailable && (
                   <p className="text-xs tabular-nums text-paper/85">
-                    辨識信心度 {status.confidence}% · 身體長寬比 {status.aspectRatio} · 移動量 {status.movement}
+                    {camera.kind === 'litter'
+                      ? `辨識信心度 ${status.confidence}% · 已停留 ${formatVisitSeconds(status.litterBox?.stayingSeconds)}`
+                      : `辨識信心度 ${status.confidence}% · 身體長寬比 ${status.aspectRatio} · 移動量 ${status.movement}`}
                   </p>
                 )}
                 <p className="text-xs leading-relaxed text-paper/85">
-                  以攝影機為單位獨立運作，依 YOLO 偵測之姿態與活動量推估行為狀態
+                  {camera.kind === 'litter'
+                    ? '貓砂盆攝影機：以 YOLO 偵測貓咪是否進入貓砂盆範圍，並自動記錄如廁次數與時間'
+                    : '以攝影機為單位獨立運作，依 YOLO 偵測之姿態與活動量推估行為狀態'}
                 </p>
               </div>
             </div>
@@ -451,8 +528,16 @@ export default function PetCam({ cameraId: cameraIdProp } = {}) {
               {monitor.key === 'present' ? (
                 <>
                   <p className="flex items-center gap-2 font-bold text-pine-800">
-                    <MoodIcon mood={status.detectedType === 'cat' ? '觀察' : status.detectedType === 'dog' ? '活躍' : status.mood} size={18} />
-                    {status.detectedType === 'cat' ? '偵測到貓咪在鏡頭中' : status.detectedType === 'dog' ? '偵測到狗狗在鏡頭中' : '目前畫面中有偵測到目標'}
+                    <MoodIcon mood={camera.kind === 'litter' ? 'paw' : status.detectedType === 'cat' ? '觀察' : status.detectedType === 'dog' ? '活躍' : status.mood} size={18} />
+                    {camera.kind === 'litter'
+                      ? status.litterBox?.inBox
+                        ? '貓咪正在貓砂盆內'
+                        : '偵測到貓咪在鏡頭中'
+                      : status.detectedType === 'cat'
+                        ? '偵測到貓咪在鏡頭中'
+                        : status.detectedType === 'dog'
+                          ? '偵測到狗狗在鏡頭中'
+                          : '目前畫面中有偵測到目標'}
                   </p>
                   <p className="mt-2 text-xs text-pine-700/80">
                     最後偵測：{formatTime(status.lastSeenAt)}
@@ -491,24 +576,53 @@ export default function PetCam({ cameraId: cameraIdProp } = {}) {
               )}
             </div>
 
-            {/* 當前行為 */}
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-              <div className="rounded-3xl border border-hair bg-plate p-4 shadow-card">
-                <p className="flex items-center gap-2 text-xs font-bold text-ink-soft"><span className="font-mono text-xs text-honey-deep">01</span>當前行為</p>
-                <p className={`mt-2 text-lg font-extrabold ${liveAvailable ? 'text-pine-900' : 'text-ink-soft'}`}>
-                  {liveAvailable ? status.behavior : noDataText(monitor.key)}
-                </p>
+            {/* 貓砂盆攝影機只判斷進出，不推估行為，所以換成貓砂盆狀態 */}
+            {camera.kind === 'litter' ? (
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                <div className="rounded-3xl border border-hair bg-plate p-4 shadow-card">
+                  <p className="flex items-center gap-2 text-xs font-bold text-ink-soft"><span className="font-mono text-xs text-honey-deep">01</span>貓砂盆狀態</p>
+                  <p className={`mt-2 flex items-center gap-1.5 text-lg font-extrabold ${status.litterBox?.inBox ? 'text-pine-900' : 'text-ink-soft'}`}>
+                    <MoodIcon mood="paw" size={19} />
+                    {!statusLoaded
+                      ? '讀取中...'
+                      : status.litterBox?.inBox
+                        ? '在貓砂盆內'
+                        : status.litterBox?.stayingSeconds > 0
+                          ? '停留確認中'
+                          : noDataText(monitor.key)}
+                  </p>
+                </div>
+                <div className="rounded-3xl border border-honey-200 bg-honey-50 p-4">
+                  <p className="flex items-center gap-2 text-xs font-bold text-honey-text"><span className="font-mono text-xs text-honey-deep">02</span>本次停留</p>
+                  <p className={`mt-2 text-lg font-extrabold ${status.litterBox?.inBox ? 'text-honey-ink' : 'text-ink-soft'}`}>
+                    {status.litterBox?.inBox || status.litterBox?.stayingSeconds > 0
+                      ? formatVisitSeconds(status.litterBox?.stayingSeconds)
+                      : '—'}
+                  </p>
+                  <p className="mt-2 text-xs text-honey-text/90">
+                    需連續停留 {status.litterBox?.minDwellSeconds ?? 6} 秒才會記錄一次如廁，短暫路過不會計入。
+                  </p>
+                </div>
               </div>
-              <div className="rounded-3xl border border-honey-200 bg-honey-50 p-4">
-                <p className="flex items-center gap-2 text-xs font-bold text-honey-text"><span className="font-mono text-xs text-honey-deep">02</span>推測活動狀態</p>
-                <p className={`mt-2 flex items-center gap-1.5 text-lg font-extrabold ${liveAvailable ? 'text-honey-ink' : 'text-ink-soft'}`}>
-                  {liveAvailable ? <><MoodIcon mood={status.mood} size={19} /> {status.mood}</> : noDataText(monitor.key)}
-                </p>
-                <p className="mt-2 text-xs text-honey-text/90">
-                  此結果依攝影機偵測到的姿態與活動量推測，不代表寵物實際心理或醫療狀態。
-                </p>
+            ) : (
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                <div className="rounded-3xl border border-hair bg-plate p-4 shadow-card">
+                  <p className="flex items-center gap-2 text-xs font-bold text-ink-soft"><span className="font-mono text-xs text-honey-deep">01</span>當前行為</p>
+                  <p className={`mt-2 text-lg font-extrabold ${liveAvailable ? 'text-pine-900' : 'text-ink-soft'}`}>
+                    {liveAvailable ? status.behavior : noDataText(monitor.key)}
+                  </p>
+                </div>
+                <div className="rounded-3xl border border-honey-200 bg-honey-50 p-4">
+                  <p className="flex items-center gap-2 text-xs font-bold text-honey-text"><span className="font-mono text-xs text-honey-deep">02</span>推測活動狀態</p>
+                  <p className={`mt-2 flex items-center gap-1.5 text-lg font-extrabold ${liveAvailable ? 'text-honey-ink' : 'text-ink-soft'}`}>
+                    {liveAvailable ? <><MoodIcon mood={status.mood} size={19} /> {status.mood}</> : noDataText(monitor.key)}
+                  </p>
+                  <p className="mt-2 text-xs text-honey-text/90">
+                    此結果依攝影機偵測到的姿態與活動量推測，不代表寵物實際心理或醫療狀態。
+                  </p>
+                </div>
               </div>
-            </div>
+            )}
 
             {/* 今日貓砂盆使用：如廁次數與如廁時間分開展示 */}
             <div className={`${cardCls} px-5 py-4`}>
@@ -596,7 +710,19 @@ export default function PetCam({ cameraId: cameraIdProp } = {}) {
           </div>
         </div>
 
-        {/* 行為時間軸 */}
+        {/* 貓砂盆攝影機只記錄進出，沒有行為時間軸 */}
+        {camera.kind === 'litter' ? (
+          <div className={`${cardCls} p-5`}>
+            <h3 className="font-brand text-base font-extrabold text-pine-900">
+              <span className="mr-2 font-mono text-xs text-honey-deep">04</span>貓砂盆紀錄
+            </h3>
+            <p className="mt-2 text-sm leading-relaxed text-ink-soft">
+              這台攝影機只判斷貓咪是否進入貓砂盆，沒有行為時間軸。
+              今日如廁次數、如廁時間與每次停留，請看上方「今日貓砂盆使用」。
+            </p>
+          </div>
+        ) : (
+        /* 行為時間軸 */
         <div className={`${cardCls} p-5`}>
           <div className="mb-5 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
             <div>
@@ -671,6 +797,7 @@ export default function PetCam({ cameraId: cameraIdProp } = {}) {
             </p>
           )}
         </div>
+        )}
 
       </div>
     </div>
