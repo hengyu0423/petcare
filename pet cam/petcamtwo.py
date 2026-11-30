@@ -128,9 +128,16 @@ ROI_OVERLAP_MIN = float(os.environ.get("PET_ROI_OVERLAP", "0.4"))  # 至少 40% 
 
 # (2) 大小與比例：陰影、衣服、遠處小物件的框通常過小、過大或過長
 MIN_BOX_AREA_RATIO = 0.002  # 至少佔畫面 0.2%
-MAX_BOX_AREA_RATIO = 0.60   # 最多佔畫面 60%（整個人貼著鏡頭）
+# 鏡頭離貓砂盆很近，貓貼著鏡頭時框本來就會很大（可能超過畫面 60%）。
+# 原本 0.60 會把這種正常情況當成「人貼鏡頭」擋掉，導致永遠不記錄如廁。
+# 放寬到 0.95（幾乎整個畫面都算），可用 PET_MAX_BOX_AREA 調整。
+MAX_BOX_AREA_RATIO = float(
+    os.environ.get("PET_MAX_BOX_AREA", "0.95")
+)
 MIN_BOX_ASPECT = 0.35       # 寬 / 高
-MAX_BOX_ASPECT = 3.5
+MAX_BOX_ASPECT = float(
+    os.environ.get("PET_MAX_BOX_ASPECT", "6.0")
+)  # 貓貼鏡頭時框可能很寬，放寬避免被當成 bad_shape 擋掉
 
 # (3) 連續停留：至少連續 MIN_DWELL_SECONDS 秒都看到貓才算進入一次
 #     人走過去通常 1～3 秒、單幀誤判更短，都不會進資料庫
@@ -849,33 +856,8 @@ while True:
     # 只留位置、大小都合理的貓框（人走過去、陰影通常在這裡就被擋掉）
     cat_box, cat_confidence, reject_reason = find_cat_box(results, frame_w, frame_h)
 
-    # 只畫信心最高的框，避免同一隻貓出現兩個框
-    boxes = results[0].boxes
+    # 畫面不畫任何框（YOLO 仍在背景偵測，只是不疊框在影像上）
     annotated_frame = frame.copy()
-    if boxes is not None and len(boxes) > 0:
-        best_idx = int(boxes.conf.argmax())
-        best_box = boxes[best_idx]
-        xyxy = best_box.xyxy[0].cpu().numpy().astype(int)
-        conf = float(best_box.conf[0])
-        cls = int(best_box.cls[0])
-        name = model.names.get(cls, "pet")
-        cv2.rectangle(
-            annotated_frame,
-            (int(xyxy[0]), int(xyxy[1])),
-            (int(xyxy[2]), int(xyxy[3])),
-            (0, 255, 0),
-            2,
-        )
-        cv2.putText(
-            annotated_frame,
-            f"{name} {conf:.2f}",
-            (int(xyxy[0]), max(int(xyxy[1]) - 8, 20)),
-            cv2.FONT_HERSHEY_SIMPLEX,
-            0.7,
-            (0, 255, 0),
-            2,
-        )
-    draw_roi(annotated_frame)
 
     # 記著最後一張有貓的畫面，停留太短被擋掉時要存的是這一張
     if cat_box is not None or reject_reason is not None:
@@ -976,38 +958,10 @@ while True:
         f"{state_text}"
     )
 
-    cv2.rectangle(annotated_frame, (10, 10), (900, 50), (0, 0, 0), -1)
-    cv2.putText(
-        annotated_frame,
-        status_text,
-        (20, 38),
-        cv2.FONT_HERSHEY_SIMPLEX,
-        0.7,
-        (0, 255, 0) if tracker.in_box else (200, 200, 200),
-        2
-    )
+    # 不在畫面上疊任何文字或框，狀態全部交給網頁顯示。
+    # status_text / level 仍計算，只是不畫出来（終端機仍會印事件）。
 
-    cv2.putText(
-        annotated_frame,
-        f"Excretion: {level}",
-        (20, 78),
-        cv2.FONT_HERSHEY_SIMPLEX,
-        0.6,
-        (0, 200, 255),
-        2
-    )
-
-    cv2.putText(
-        annotated_frame,
-        f"ROI: {'set' if LITTER_BOX_ROI else 'full frame'} | conf {CONF_THRESHOLD}",
-        (20, 108),
-        cv2.FONT_HERSHEY_SIMPLEX,
-        0.6,
-        (0, 200, 255),
-        2
-    )
-
-    # 串流畫面縮小再編碼，減輕 CPU（畫框已在原圖上，縮小不影響判斷）
+    # 串流畫面縮小再編碼，減輕 CPU
     stream_frame = annotated_frame
     if STREAM_WIDTH > 0 and stream_frame.shape[1] > STREAM_WIDTH:
         ratio = STREAM_WIDTH / stream_frame.shape[1]
