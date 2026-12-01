@@ -50,15 +50,13 @@ async function main() {
 
   if (!isEmailConfigured()) {
     console.error('\n❌ Email 尚未設定完成，請先補 RESEND_API_KEY 與 RESEND_FROM。')
-    await pool.end().catch(() => {})
-    process.exit(1)
+    return 1
   }
 
   const target = await resolveTargetEmail()
   if (!target) {
     console.error('❌ 請提供測試收件信箱：node scripts/test-email.js you@example.com')
-    await pool.end().catch(() => {})
-    process.exit(1)
+    return 1
   }
 
   console.log(`\n準備寄送測試信至：${target.email} ...`)
@@ -77,17 +75,23 @@ async function main() {
 
   if (result.success) {
     console.log('✅ 測試信寄送成功！Resend Message ID:', result.id)
-    await pool.end().catch(() => {})
-    process.exit(0)
+    return 0
   }
 
   console.error('❌ 測試信寄送失敗：', result.error)
-  await pool.end().catch(() => {})
-  process.exit(1)
+  return 1
 }
 
-main().catch(async err => {
-  console.error('執行測試腳本發生錯誤：', err)
-  await pool.end().catch(() => {})
-  process.exit(1)
-})
+// 不要用 process.exit()，否則連線還沒收乾淨會讓 Windows 上的 Node
+// 在結束時噴 uv handle assertion。
+main()
+  .then(code => {
+    process.exitCode = code
+  })
+  .catch(err => {
+    console.error('執行測試腳本發生錯誤：', err)
+    process.exitCode = 1
+  })
+  .finally(() => {
+    pool.end().catch(() => {})
+  })
