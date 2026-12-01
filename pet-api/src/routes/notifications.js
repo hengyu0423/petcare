@@ -9,9 +9,42 @@ const {
   getPreferences,
   savePreferences,
   schedulePrune,
+  NOTIFICATION_TYPES,
   CAMERA_TYPES,
   CAMERA_RETENTION_DAYS
 } = require('../services/notifications')
+
+const {
+  sendNotificationEmail,
+  isEmailConfigured
+} = require('../services/channels/email')
+
+// ------------------------------------------------------
+// 攝影機 server-to-server 呼叫的共用金鑰
+//
+// 這支 POST 端點不能套 requireAuth（pet cam 沒有 JWT），
+// 但現在它會觸發 Email，所以至少有設 NOTIFICATION_API_KEY
+// 時要求 pet cam 帶 x-api-key，避免被任意人拿來寄垃圾信。
+// 本機開發沒設金鑰時維持放行。
+// ------------------------------------------------------
+function requireNotificationApiKey(req, res, next) {
+  const expected = process.env.NOTIFICATION_API_KEY
+  if (!expected) return next()
+
+  const provided = req.get('x-api-key')
+  if (!provided || provided !== expected) {
+    return res.status(401).json({
+      success: false,
+      message: '通知 API 金鑰錯誤'
+    })
+  }
+
+  next()
+}
+
+// 測試信每分鐘最多一封，避免被當成寄信按鈕亂按
+const TEST_EMAIL_COOLDOWN_MS = 60 * 1000
+const lastTestEmailAt = new Map()
 
 // 通知列表的欄位（取得通知的兩個查詢共用）
 const NOTIFICATION_COLUMNS = `
@@ -37,7 +70,7 @@ const NOTIFICATION_COLUMNS = `
 // 是伺服器對伺服器呼叫，沒有登入 token，只認得 petId。
 // 實際的使用者判斷、通知偏好、防洗版都交給 createNotification()。
 // ------------------------------------------------------
-router.post('/', async (req, res) => {
+router.post('/', requireNotificationApiKey, async (req, res) => {
   try {
     const {
       userId,
@@ -54,6 +87,13 @@ router.post('/', async (req, res) => {
       return res.status(400).json({
         success: false,
         message: '缺少必要資料 (type, title, message)'
+      })
+    }
+
+    if (!NOTIFICATION_TYPES.includes(type)) {
+      return res.status(400).json({
+        success: false,
+        message: `不支援的通知類型：${type}`
       })
     }
 
@@ -387,8 +427,17 @@ router.delete('/:id', async (req, res) => {
 // ------------------------------------------------------
 router.get('/preferences', async (req, res) => {
   try {
-    const prefs = await getPreferences(req.userId)
-    res.json({ success: true, preferences: prefs })
+    const [prefs, userResult] = await Promise.all([
+      getPreferences(req.userId),
+      pool.query('SELECT email FROM users WHERE id = $1', [req.userId])
+    ])
+
+    res.json({
+      success: true,
+      preferences: prefs,
+      email: userResult.rows[0]?.email || null,
+      emailConfigured: isEmailConfigured()
+    })
   } catch (err) {
     console.error('取得通知偏好失敗：', err)
     res.status(500).json({ success: false, message: '取得通知偏好失敗' })
@@ -402,6 +451,78 @@ router.put('/preferences', async (req, res) => {
   } catch (err) {
     console.error('儲存通知偏好失敗：', err)
     res.status(500).json({ success: false, message: '儲存通知偏好失敗' })
+  }
+})
+
+// ------------------------------------------------------
+// 寄送測試信（給通知設定頁的「寄送測試信」按鈕）
+//
+// 只寄給目前登入者自己的註冊信箱，不需要帶任何參數。
+// ------------------------------------------------------
+router.post('/test-email', async (req, res) => {
+  try {
+    const now = Date.now()
+    const last = lastTestEmailAt.get(req.userId) || 0
+    if (now - last < TEST_EMAIL_COOLDOWN_MS) {
+      return res.status(429).json({
+        success: false,
+        message: '測試信每分鐘只能寄一封，請稍後再試'
+      })
+    }
+
+    if (!isEmailConfigured()) {
+      return res.status(400).json({
+        success: false,
+        message: '後端尚未設定 RESEND_API_KEY 或 RESEND_FROM'
+      })
+    }
+
+    const userResult = await pool.query(
+      'SELECT name, email FROM users WHERE id = $1',
+      [req.userId]
+    )
+    const user = userResult.rows[0]
+
+    if (!user?.email) {
+      return res.status(400).json({
+        success: false,
+        message: '這個帳號沒有 Email'
+      })
+    }
+
+    const petResult = await pool.query(
+      'SELECT name FROM pets WHERE owner_id = $1 ORDER BY id ASC LIMIT 1',
+      [req.userId]
+    )
+
+    lastTestEmailAt.set(req.userId, now)
+
+    const result = await sendNotificationEmail({
+      to: user.email,
+      userName: user.name,
+      petName: petResult.rows[0]?.name || null,
+      type: 'health_alert',
+      title: '通知測試：Email 通道正常',
+      message:
+        '這是一封測試信。看到這封信代表 PawCare 的 Email 通知已經成功串接，之後健康提醒、週報與飲食提醒都會寄到這個信箱。',
+      severity: 'info',
+      createdAt: new Date().toISOString()
+    })
+
+    if (!result.success) {
+      return res.status(502).json({
+        success: false,
+        message: result.error || '寄送失敗'
+      })
+    }
+
+    res.json({
+      success: true,
+      message: `測試信已寄到 ${user.email}`
+    })
+  } catch (err) {
+    console.error('寄送測試信失敗：', err)
+    res.status(500).json({ success: false, message: '寄送測試信失敗' })
   }
 })
 

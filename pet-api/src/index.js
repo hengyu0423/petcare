@@ -163,6 +163,63 @@ const initDB = async () => {
     CREATE INDEX IF NOT EXISTS idx_notifications_created
     ON notifications(created_at DESC);
 
+    -- 舊版的 notifications_type_check 沒有 weekly_report_ready，
+    -- 導致「週報完成」通知一直被資料庫擋掉（程式有 try/catch，所以只會在 log 看到）。
+    -- 這裡只在需要時重建約束，避免每次 cold start 都鎖表。
+    DO $$
+    BEGIN
+      IF NOT EXISTS (
+        SELECT 1
+        FROM pg_constraint
+        WHERE conname = 'notifications_type_check'
+          AND pg_get_constraintdef(oid) LIKE '%weekly_report_ready%'
+      ) THEN
+        ALTER TABLE notifications DROP CONSTRAINT IF EXISTS notifications_type_check;
+        ALTER TABLE notifications ADD CONSTRAINT notifications_type_check
+          CHECK (type IN (
+            'camera_missing',
+            'camera_reappeared',
+            'health_alert',
+            'weekly_report_ready',
+            'feeding_reminder',
+            'system'
+          ));
+      END IF;
+    END $$;
+
+    -- ======================================================
+    -- 站外通知發送紀錄（Email 等通道）
+    --
+    -- dedup_key = type:petId:cameraId，用來做 Email 去重；
+    -- 與 notifications 表的站內去重分開，這樣「只開 Email」的使用者
+    -- 也仍然有防洗版。status: pending / sent / failed / skipped。
+    -- ======================================================
+    CREATE TABLE IF NOT EXISTS notification_deliveries (
+      id BIGSERIAL PRIMARY KEY,
+      notification_id BIGINT REFERENCES notifications(id) ON DELETE CASCADE,
+      user_id INTEGER REFERENCES users(id) ON DELETE CASCADE,
+      channel VARCHAR(20) NOT NULL,
+      recipient VARCHAR(255) NOT NULL,
+      dedup_key TEXT,
+      status VARCHAR(20) NOT NULL DEFAULT 'pending',
+      provider_id VARCHAR(120),
+      error TEXT,
+      sent_at TIMESTAMPTZ,
+      created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    );
+
+    ALTER TABLE notification_deliveries
+      ADD COLUMN IF NOT EXISTS dedup_key TEXT;
+
+    CREATE INDEX IF NOT EXISTS idx_notification_deliveries_notification
+    ON notification_deliveries(notification_id);
+
+    CREATE INDEX IF NOT EXISTS idx_notification_deliveries_dedup
+    ON notification_deliveries(user_id, channel, dedup_key, created_at DESC);
+
+    CREATE INDEX IF NOT EXISTS idx_notification_deliveries_status
+    ON notification_deliveries(status, created_at);
+
     -- ======================================================
     -- 健康諮詢 AI 與飲食管理整合
     -- 不新增資料表，直接擴充既有的 health_records

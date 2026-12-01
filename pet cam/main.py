@@ -27,6 +27,7 @@ from fastapi import FastAPI
 from fastapi.responses import StreamingResponse
 from fastapi.middleware.cors import CORSMiddleware
 from ultralytics import YOLO
+from ultralytics.utils.plotting import Colors
 
 
 # =========================================================
@@ -117,6 +118,10 @@ NOTIFY_ON_REAPPEAR = True
 
 # Node.js 通知 API
 NOTIFICATION_API_URL = f"{PET_API_URL}/api/notifications"
+
+# 後端有設定 NOTIFICATION_API_KEY 時，通知請求要帶 x-api-key，
+# 避免任何人直接打 API 寄信給所有使用者。本機開發可留空。
+NOTIFICATION_API_KEY = os.environ.get("NOTIFICATION_API_KEY", "")
 
 
 # =========================================================
@@ -278,9 +283,14 @@ def send_camera_notification(notification_type, title, message):
             },
         }
 
+        headers = {}
+        if NOTIFICATION_API_KEY:
+            headers["x-api-key"] = NOTIFICATION_API_KEY
+
         response = requests.post(
             NOTIFICATION_API_URL,
             json=payload,
+            headers=headers,
             timeout=10,
         )
 
@@ -700,12 +710,15 @@ def camera_worker():
                 top_cls = int(top_box.cls[0])
                 top_name = model.names.get(top_cls, "pet")
 
+                # 用 ultralytics 原本的類別顏色（class 0 = cat → 藍色），跟原本 plot() 一致
+                box_color = Colors()(top_cls)
+
                 annotated_frame = frame.copy()
                 cv2.rectangle(
                     annotated_frame,
                     (int(top_xyxy[0]), int(top_xyxy[1])),
                     (int(top_xyxy[2]), int(top_xyxy[3])),
-                    (0, 255, 0),
+                    box_color,
                     2,
                 )
                 cv2.putText(
@@ -714,7 +727,7 @@ def camera_worker():
                     (int(top_xyxy[0]), max(int(top_xyxy[1]) - 8, 20)),
                     cv2.FONT_HERSHEY_SIMPLEX,
                     0.7,
-                    (0, 255, 0),
+                    box_color,
                     2,
                 )
             else:

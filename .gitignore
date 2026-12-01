@@ -25,6 +25,7 @@ pet-api/.env
 pet app/.env
 .env
 .env.*
+!pet-api/.env.example
 
 # Agents & AI IDE
 .agents/
