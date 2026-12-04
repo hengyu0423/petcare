@@ -400,7 +400,16 @@ app.get('/api/ping', async (_req, res) => {
 
 // 本機開發才自己監聽 port；在 Vercel 上由平台接手，只需要匯出 app
 if (!process.env.VERCEL) {
-  app.listen(PORT, () => console.log(`🐾 API running on http://localhost:${PORT}`))
+  app.listen(PORT, () => {
+    console.log(`🐾 API running on http://localhost:${PORT}`)
+
+    // 每週一凌晨自動生成上一週的健康週報（WEEKLY_AUTOGEN=off 可關閉）
+    try {
+      require('./services/weeklyReportScheduler').start()
+    } catch (err) {
+      console.warn('⚠️ 自動週報排程啟動失敗：', err.message)
+    }
+  })
 }
 
 module.exports = app

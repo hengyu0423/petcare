@@ -291,10 +291,35 @@ router.post('/weekly-report', async (req, res) => {
 
     // ==================================================
     // 4. 攝影機活動統計
+    //
+    // 活動資料有兩個來源：
+    // - pet_mood_records：舊流程，綁 pet_id，只算這隻寵物
+    // - camera_records：即時監控現行流程。攝影機資料是共用給所有寵物的，
+    //   不做帳號／寵物過濾，任何寵物的週報都能用鏡頭裡的活動。
+    //   （AI 提示裡已要求不要把共用相機資料武斷歸給單一寵物）
     // ==================================================
+
+    const ACTIVITY_CTE = `
+      WITH camera_activity AS (
+        SELECT mood, behavior, movement, recorded_at
+        FROM pet_mood_records
+        WHERE pet_id = $1
+        UNION ALL
+        SELECT mood, behavior, movement, recorded_at
+        FROM camera_records
+      )
+    `
+
+    const activityParams = [
+      petId,
+      weekStart,
+      weekEnd
+    ]
 
     const movementResult =
       await pool.query(`
+        ${ACTIVITY_CTE}
+
         SELECT
           COUNT(*)::int AS samples,
 
@@ -308,19 +333,14 @@ router.post('/weekly-report', async (req, res) => {
             0
           )::int AS "maxMovement"
 
-        FROM pet_mood_records
+        FROM camera_activity
 
-        WHERE pet_id = $1
-          AND recorded_at >= $2::date
+        WHERE recorded_at >= $2::date
           AND recorded_at < (
             $3::date +
             INTERVAL '1 day'
           )
-      `, [
-        petId,
-        weekStart,
-        weekEnd
-      ])
+      `, activityParams)
 
     // ==================================================
     // 5. Mood 分布
@@ -328,6 +348,8 @@ router.post('/weekly-report', async (req, res) => {
 
     const moodResult =
       await pool.query(`
+        ${ACTIVITY_CTE}
+
         SELECT
           mood,
 
@@ -342,10 +364,9 @@ router.post('/weekly-report', async (req, res) => {
             1
           )::float AS percentage
 
-        FROM pet_mood_records
+        FROM camera_activity
 
-        WHERE pet_id = $1
-          AND recorded_at >= $2::date
+        WHERE recorded_at >= $2::date
           AND recorded_at < (
             $3::date +
             INTERVAL '1 day'
@@ -354,11 +375,7 @@ router.post('/weekly-report', async (req, res) => {
         GROUP BY mood
 
         ORDER BY count DESC
-      `, [
-        petId,
-        weekStart,
-        weekEnd
-      ])
+      `, activityParams)
 
     // ==================================================
     // 6. Behavior 分布
@@ -366,6 +383,8 @@ router.post('/weekly-report', async (req, res) => {
 
     const behaviorResult =
       await pool.query(`
+        ${ACTIVITY_CTE}
+
         SELECT
           behavior,
 
@@ -380,10 +399,9 @@ router.post('/weekly-report', async (req, res) => {
             1
           )::float AS percentage
 
-        FROM pet_mood_records
+        FROM camera_activity
 
-        WHERE pet_id = $1
-          AND recorded_at >= $2::date
+        WHERE recorded_at >= $2::date
           AND recorded_at < (
             $3::date +
             INTERVAL '1 day'
@@ -393,11 +411,7 @@ router.post('/weekly-report', async (req, res) => {
         GROUP BY behavior
 
         ORDER BY count DESC
-      `, [
-        petId,
-        weekStart,
-        weekEnd
-      ])
+      `, activityParams)
 
     // ==================================================
     // 7. 每日活動趨勢
@@ -407,6 +421,8 @@ router.post('/weekly-report', async (req, res) => {
 
     const dailyBehaviorResult =
       await pool.query(`
+        ${ACTIVITY_CTE}
+
         SELECT
           TO_CHAR(
             recorded_at
@@ -424,10 +440,9 @@ router.post('/weekly-report', async (req, res) => {
             2
           )::float AS "averageMovement"
 
-        FROM pet_mood_records
+        FROM camera_activity
 
-        WHERE pet_id = $1
-          AND recorded_at >= $2::date
+        WHERE recorded_at >= $2::date
           AND recorded_at < (
             $3::date +
             INTERVAL '1 day'
@@ -441,11 +456,107 @@ router.post('/weekly-report', async (req, res) => {
           )
 
         ORDER BY date ASC
-      `, [
-        petId,
-        weekStart,
-        weekEnd
-      ])
+      `, activityParams)
+
+    // ==================================================
+    // 7.5 如廁紀錄（如廁相機進出統計）
+    //
+    // 與即時監控的貓砂盆分析同一張 litter_box_visits。
+    // 這資料以帳號的相機為單位、不分寵物，
+    // 所以只有設定 LITTER_BOX_PET_ID 時才限定那隻寵物。
+    // ==================================================
+
+    let toiletStats = null
+
+    try {
+      const litterPetId = Number(
+        process.env.LITTER_BOX_PET_ID || 0
+      )
+
+      if (!litterPetId || litterPetId === petId) {
+        const litterCamera =
+          process.env.LITTER_BOX_CAMERA_ID || 'cam2'
+
+        const toiletResult = await pool.query(`
+          SELECT
+            to_char(date, 'YYYY-MM-DD') AS date,
+
+            COUNT(*)::int AS visits,
+
+            COUNT(*) FILTER (
+              WHERE visit_type = 'urine'
+            )::int AS urine,
+
+            COUNT(*) FILTER (
+              WHERE visit_type = 'poop'
+            )::int AS poop,
+
+            COALESCE(
+              SUM(duration_seconds),
+              0
+            )::int AS "dwellSeconds",
+
+            MAX(duration_seconds)::int AS "longestSeconds"
+
+          FROM litter_box_visits
+
+          WHERE camera_id = $1
+            AND date >= $2::date
+            AND date <= $3::date
+
+          GROUP BY date
+
+          ORDER BY date ASC
+        `, [
+          litterCamera,
+          weekStart,
+          weekEnd
+        ])
+
+        const daily = toiletResult.rows
+
+        if (daily.length > 0) {
+          toiletStats = {
+            cameraId: litterCamera,
+
+            totalVisits: daily.reduce(
+              (sum, d) => sum + d.visits,
+              0
+            ),
+
+            urineCount: daily.reduce(
+              (sum, d) => sum + d.urine,
+              0
+            ),
+
+            poopCount: daily.reduce(
+              (sum, d) => sum + d.poop,
+              0
+            ),
+
+            totalDwellSeconds: daily.reduce(
+              (sum, d) => sum + d.dwellSeconds,
+              0
+            ),
+
+            longestVisitSeconds: Math.max(
+              ...daily.map(
+                d => d.longestSeconds || 0
+              )
+            ),
+
+            daysWithVisits: daily.length,
+
+            daily
+          }
+        }
+      }
+    } catch (toiletErr) {
+      console.warn(
+        '⚠️ 如廁紀錄讀取失敗，略過：',
+        toiletErr.message
+      )
+    }
 
     // ==================================================
     // 8. 健康紀錄
@@ -536,16 +647,27 @@ router.post('/weekly-report', async (req, res) => {
 
           FROM notifications
 
-          WHERE pet_id = $1
-            AND created_at >= $2::date
+          WHERE (
+            -- 綁在這隻寵物的通知
+            pet_id = $1
+
+            -- 攝影機等以帳號為單位的通知（pet_id 是 NULL）
+            OR (
+              pet_id IS NULL
+              AND user_id = $2
+            )
+          )
+            AND type <> 'weekly_report_ready'
+            AND created_at >= $3::date
             AND created_at < (
-              $3::date +
+              $4::date +
               INTERVAL '1 day'
             )
 
           ORDER BY created_at ASC
         `, [
           petId,
+          pet.owner_id,
           weekStart,
           weekEnd
         ])
@@ -764,6 +886,10 @@ router.post('/weekly-report', async (req, res) => {
           dailyBehaviorResult.rows
       },
 
+      // 如廁相機的進出統計（無資料時為 null）
+      toilet:
+        toiletStats,
+
       healthRecords:
         healthResult.rows,
 
@@ -832,6 +958,7 @@ router.post('/weekly-report', async (req, res) => {
 - 攝影機行為
 - 活動量
 - 每日活動趨勢
+- 如廁紀錄（進出次數與停留時間）
 - 健康紀錄
 - 健康諮詢
 - 攝影機通知
@@ -913,6 +1040,26 @@ router.post('/weekly-report', async (req, res) => {
   或 alerts 為空時，
   不要編造飲食異常。
 
+11. toilet 是如廁相機記錄的進出統計。
+
+- 相機只看得到進出如廁區域，
+  urine / poop 只是依停留時間推估，
+  不要當成確定是尿尿或排便。
+- 如廁次數與時間可以當作活動量與作息的参考，
+  但相機是所有寵物共用的，
+  不一定是這隻寵物造成的，
+  描述時不要武斷歸給這隻寵物。
+- toilet 為 null 時，
+  表示本週沒有如廁紀錄，
+  不要憑空寫。
+
+12. 攝影機行為資料（cameraBehavior）可能來自
+    舊的 pet_mood_records 或新的 camera_records，
+    兩者都已彙整在同一份統計裡，
+    不需要在週報裡提到來源差異。
+    camera_records 是鏡頭範圍內所有寵物共同活動的統計，
+    描述時以「鏡頭中的活動」這種整體視角呈現。
+
 【週報格式】
 
 ## 本週總覽
@@ -936,6 +1083,20 @@ router.post('/weekly-report', async (req, res) => {
 - 主要行為
 - 活動量
 - 每日趨勢
+
+如廁紀錄也可以當作活動量與作息的参考。
+兩邊都沒有資料時才寫一句「本週沒有相關紀錄」。
+
+## 🚻 如廁狀態
+
+簡短整理：
+- 進出如廁區域的次數與出現的日期分佈
+- 推估的尿尿／排便次數
+- 總停留時間與最長一次
+- 與同週提到如廁、尿尿、排便的健康紀錄或諮詢交叉觀察
+
+若沒有：
+「本週沒有如廁紀錄。」
 
 ## 🩺 健康與諮詢分析
 
@@ -977,7 +1138,7 @@ router.post('/weekly-report', async (req, res) => {
 
 非常重要：
 
-整份週報控制在約 500～700 字。
+整份週報控制在約 600～800 字。
 
 每個區塊只寫最重要的內容。
 
