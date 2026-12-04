@@ -15,6 +15,7 @@ for _var in ("OMP_NUM_THREADS", "OPENBLAS_NUM_THREADS", "MKL_NUM_THREADS"):
     os.environ[_var] = os.environ.get(_var, "2")
 
 import cv2
+import numpy as np
 import requests
 import torch
 import uvicorn
@@ -153,6 +154,36 @@ DETECTION_GAP_SECONDS = 2.0
 # 開關燈／紅外切換時畫面亮度會瞬間大變化，這段時間不建立新紀錄
 LIGHT_CHANGE_DELTA = 28.0
 LIGHT_CHANGE_HOLD_SECONDS = 3.0
+
+# ==========================================
+# 1-2. 偵測模式
+#
+#   yolo   = 只靠 YOLO 認出「貓」才算（原本行為）
+#   motion = 不看物種，只要貓砂盆範圍裡有東西佔據就算（預設）
+#   any    = 兩者任一成立就算
+#
+# 貓貼著鏡頭、夜視灰階這種 YOLO 認不出來的畫面，靠 motion 補。
+# 用環境變數 PET_DETECT_MODE 切換。
+# ==========================================
+DETECT_MODE = os.environ.get("PET_DETECT_MODE", "motion").strip().lower()
+if DETECT_MODE not in ("yolo", "motion", "any"):
+    print(f"⚠️ 未知的 PET_DETECT_MODE={DETECT_MODE}，改用 motion")
+    DETECT_MODE = "motion"
+
+# 佔據偵測參數
+# 和背景差多少才算「不一樣」（0~255，IR 雜訊大就調高）
+OCCUPANCY_PIXEL_DELTA = int(os.environ.get("PET_OCCUPANCY_DELTA", "30"))
+# ROI 內有多少比例和背景不同才算有東西（0~1）
+OCCUPANCY_ENTER_RATIO = float(os.environ.get("PET_OCCUPANCY_ENTER", "0.08"))
+OCCUPANCY_EXIT_RATIO = float(os.environ.get("PET_OCCUPANCY_EXIT", "0.04"))
+# 沒東西時背景更新的速度（越大越能適應光線變化，也越容易忽略慢速物體）
+OCCUPANCY_BG_ALPHA = float(os.environ.get("PET_OCCUPANCY_ALPHA", "0.02"))
+# 啟動後先學背景幾秒，這段時間不觸發
+OCCUPANCY_WARMUP_SECONDS = float(os.environ.get("PET_OCCUPANCY_WARMUP", "3"))
+# 連續佔據超過這麼久就重建背景（避免啟動時貓就在裡面、或場景永久改變後卡住）
+OCCUPANCY_MAX_PRESENT_SECONDS = float(
+    os.environ.get("PET_OCCUPANCY_MAX_PRESENT", "1800")
+)
 
 # 截圖樣品：判定進入／離開時各存一張，用來看偵測有沒有抓對。
 # 只存到本機 snapshots 資料夾，不進資料庫，覺得佔空間可以直接刪。
@@ -466,6 +497,120 @@ def draw_roi(frame):
     cv2.rectangle(frame, point1, point2, (0, 160, 255), 2)
 
 
+class OccupancyDetector:
+    """
+    「有東西進來就算」用的佔據偵測。
+
+    不看物種、也不需要辨識整隻貓，只比較目前畫面（ROI 內）和空白背景的差異：
+    差異比例超過門檻 → 判定有東西佔據貓砂盆。
+
+    有東西時停止更新背景，所以貓坐著不動也不會慢慢被背景吸收、
+    導致 15 秒後被誤判成離開。
+    開關燈／紅外切換、或重新連線時呼叫 reset() 重新學背景。
+    """
+
+    SMALL_W = 160
+    SMALL_H = 90
+
+    def __init__(self, roi):
+        self.roi = roi
+        self.bg = None
+        self.started_at = None
+        self.present = False
+        self.present_since = None
+        self.ratio = 0.0
+
+    def reset(self):
+        self.bg = None
+        self.started_at = None
+        self.present = False
+        self.present_since = None
+        self.ratio = 0.0
+
+    def _roi_mask(self):
+        mask = np.zeros((self.SMALL_H, self.SMALL_W), np.uint8)
+        if self.roi is None:
+            mask[:] = 255
+            return mask
+
+        x1 = max(0, min(self.SMALL_W, int(self.roi[0] * self.SMALL_W)))
+        y1 = max(0, min(self.SMALL_H, int(self.roi[1] * self.SMALL_H)))
+        x2 = max(0, min(self.SMALL_W, int(self.roi[2] * self.SMALL_W)))
+        y2 = max(0, min(self.SMALL_H, int(self.roi[3] * self.SMALL_H)))
+        mask[y1:y2, x1:x2] = 255
+        return mask
+
+    def update(self, frame, now, hold=False):
+        """
+        回傳 ROI 內「和背景不同」的比例（0~1）。
+        hold=True 時（例如 YOLO 已經看到貓）也不更新背景，避免背景把貓吸走。
+        """
+        gray = cv2.cvtColor(frame, cv2.COLOR_BGR2GRAY)
+        small = cv2.resize(
+            gray, (self.SMALL_W, self.SMALL_H), interpolation=cv2.INTER_AREA
+        )
+        small = cv2.GaussianBlur(small, (5, 5), 0)
+        small_f = small.astype(np.float32)
+
+        mask = self._roi_mask()
+        roi_area = cv2.countNonZero(mask)
+        if roi_area == 0:
+            return 0.0
+
+        # 第一次（或 reset 後）先學背景
+        if self.bg is None:
+            self.bg = small_f
+            self.started_at = now
+            self.ratio = 0.0
+            return 0.0
+
+        # 暖機期間快速學背景，避免一啟動就被殘影觸發
+        if now - self.started_at < OCCUPANCY_WARMUP_SECONDS:
+            self.bg = self.bg * 0.8 + small_f * 0.2
+            self.ratio = 0.0
+            return 0.0
+
+        diff = np.abs(small_f - self.bg)
+        fg = (diff > OCCUPANCY_PIXEL_DELTA).astype(np.uint8) * 255
+        fg = cv2.bitwise_and(fg, mask)
+        fg = cv2.medianBlur(fg, 5)
+        fg = cv2.morphologyEx(fg, cv2.MORPH_OPEN, np.ones((3, 3), np.uint8))
+        fg = cv2.dilate(fg, np.ones((5, 5), np.uint8), iterations=1)
+
+        self.ratio = cv2.countNonZero(fg) / float(roi_area)
+
+        if self.present or hold:
+            # 已經有東西：只用來判斷東西走了沒，不動背景
+            if not self.present and self.ratio >= OCCUPANCY_ENTER_RATIO:
+                self.present = True
+                self.present_since = now
+            elif self.present and self.ratio <= OCCUPANCY_EXIT_RATIO:
+                self.present = False
+                self.present_since = None
+        else:
+            if self.ratio >= OCCUPANCY_ENTER_RATIO:
+                self.present = True
+                self.present_since = now
+            else:
+                # 沒東西時才慢慢更新背景，吸收光線變化與雜訊
+                self.bg = (
+                    self.bg * (1.0 - OCCUPANCY_BG_ALPHA)
+                    + small_f * OCCUPANCY_BG_ALPHA
+                )
+
+        # 佔據太久（例如啟動時貓就在裡面，貓被當成背景）就重建背景
+        if (
+            self.present
+            and self.present_since is not None
+            and now - self.present_since > OCCUPANCY_MAX_PRESENT_SECONDS
+        ):
+            print("↩️ 佔據偵測持續過久，重新學習一次背景")
+            self.reset()
+            return 0.0
+
+        return self.ratio
+
+
 class LitterBoxTracker:
     """
     貓砂盆進出的判斷狀態。
@@ -518,18 +663,21 @@ class LitterBoxTracker:
 
         self.last_brightness = brightness
 
-    def update(self, cat_box, now):
+    def update(self, present, now):
         """
         回傳本輪要做的事：
           "enter"     建立一筆如廁紀錄（enteredAt 用 streak_started_at）
           "leave"     結束目前這筆
-          "rejected"  有看到貓但停留太短被擋掉（只存除錯樣品）
+          "rejected"  有看到東西但停留太短被擋掉（只存除錯樣品）
           None        不動作
+
+        present：這一幀算不算「貓砂盆裡有東西」。
+                 來源可能是 YOLO 的貓框，也可能是佔據偵測（motion）。
         """
         self.rejected_started_at = None
         self.rejected_seconds = 0.0
 
-        if cat_box is not None:
+        if present:
             if self.streak_started_at is None:
                 self.streak_started_at = now
 
@@ -600,6 +748,7 @@ live_status = {
     "catInBox": False,
     "stayingSeconds": 0.0,
     "confidence": 0.0,
+    "motionRatio": 0.0,
     "lastSeenTimestamp": None,
     "cameraConnected": False,
     "cameraError": "",
@@ -683,6 +832,7 @@ def get_status():
     return {
         "cameraId": CAMERA_ID,
         "cameraName": CAMERA_NAME,
+        "detectMode": DETECT_MODE,
         "detected": snapshot["detected"],
         "detectedType": "cat",
         "behavior": behavior,
@@ -700,6 +850,7 @@ def get_status():
         "litterBox": {
             "inBox": snapshot["catInBox"],
             "stayingSeconds": round(staying, 1),
+            "motionRatio": round(snapshot.get("motionRatio", 0.0) * 100, 1),
             "minDwellSeconds": MIN_DWELL_SECONDS,
             "catCount": stats["catCount"],
             "urine24h": stats["urine24h"],
@@ -744,11 +895,14 @@ def start_api_server():
 current_date = time.strftime("%Y-%m-%d")
 
 tracker = LitterBoxTracker()
+occupancy = OccupancyDetector(LITTER_BOX_ROI)
 
 # 最後一張有貓的畫面（停留太短被擋掉時，存的樣品要用這一張）
 last_cat_frame = None
 
 print("目前的如廁偵測條件：")
+print(f"  偵測模式：{DETECT_MODE}（yolo=只認貓 / motion=有東西就算 / any=兩者任一）")
+print(f"  佔據門檻：ROI 內 ≥ {OCCUPANCY_ENTER_RATIO * 100:.0f}% 和背景不同才算有東西")
 print(f"  信心度 ≥ {CONF_THRESHOLD}")
 print(f"  貓砂盆範圍：{LITTER_BOX_ROI if LITTER_BOX_ROI else '未設定（整個畫面）'}"
       f"｜重疊 ≥ {ROI_OVERLAP_MIN * 100:.0f}%")
@@ -821,6 +975,7 @@ while True:
             live_status["cameraError"] = "無法取得攝影機畫面，正在重新連線"
 
         cap.release()
+        occupancy.reset()  # 重新連線後畫面可能不同，重學背景
         time.sleep(2)
         cap = cv2.VideoCapture(CAMERA_SOURCE, cv2.CAP_FFMPEG)
         cap.set(cv2.CAP_PROP_BUFFERSIZE, 1)
@@ -841,36 +996,64 @@ while True:
             "💡 畫面亮度瞬間變化過大（可能是開關燈），"
             f"暫停建立新的如廁紀錄 {LIGHT_CHANGE_HOLD_SECONDS:.0f} 秒"
         )
+        # 開關燈/紅外切換會讓整張畫面變掉，重新學一次背景
+        occupancy.reset()
 
-    # 進行 YOLO 影像辨識（只偵測 cats 與 dogs）
-    results = model.predict(
-        source=frame,
-        classes=PET_CLASSES,
-        conf=CONF_THRESHOLD,
-        imgsz=YOLO_IMGSZ,
-        device=YOLO_DEVICE,
-        iou=0.5,  # NMS：抑制同一隻貓的重疊框
-        verbose=False
-    )
+    if DETECT_MODE == "motion":
+        # motion 模式不需要 YOLO：省 CPU，也避免模型在夜視畫面亂框
+        cat_box, cat_confidence, reject_reason = None, 0.0, None
+    else:
+        # 進行 YOLO 影像辨識（只偵測 cats 與 dogs）
+        results = model.predict(
+            source=frame,
+            classes=PET_CLASSES,
+            conf=CONF_THRESHOLD,
+            imgsz=YOLO_IMGSZ,
+            device=YOLO_DEVICE,
+            iou=0.5,  # NMS：抑制同一隻貓的重疊框
+            verbose=False
+        )
 
-    # 只留位置、大小都合理的貓框（人走過去、陰影通常在這裡就被擋掉）
-    cat_box, cat_confidence, reject_reason = find_cat_box(results, frame_w, frame_h)
+        # 只留位置、大小都合理的貓框（人走過去、陰影通常在這裡就被擋掉）
+        cat_box, cat_confidence, reject_reason = find_cat_box(
+            results, frame_w, frame_h
+        )
+
+    cat_present = cat_box is not None
+
+    # 佔據偵測：不看物種，只看貓砂盆範圍裡有沒有東西和背景不同
+    motion_ratio = occupancy.update(frame, current_time, hold=cat_present)
+    motion_present = occupancy.present
+
+    if DETECT_MODE == "yolo":
+        present = cat_present
+    elif DETECT_MODE == "motion":
+        present = motion_present
+    else:  # any
+        present = cat_present or motion_present
+
+    if cat_present:
+        present_confidence = cat_confidence
+    elif motion_present:
+        present_confidence = motion_ratio
+    else:
+        present_confidence = max(cat_confidence, motion_ratio)
 
     # 畫面不畫任何框（YOLO 仍在背景偵測，只是不疊框在影像上）
     annotated_frame = frame.copy()
 
-    # 記著最後一張有貓的畫面，停留太短被擋掉時要存的是這一張
-    if cat_box is not None or reject_reason is not None:
+    # 記著最後一張有東西的畫面，停留太短被擋掉時要存的是這一張
+    if present or reject_reason is not None:
         last_cat_frame = annotated_frame.copy()
         last_seen_timestamp = current_time
 
-    event = tracker.update(cat_box, current_time)
+    event = tracker.update(present, current_time)
 
     if event == "enter":
         stayed = current_time - tracker.streak_started_at
         print(
-            f"[{current_date}] 貓咪已在貓砂盆前連續停留 {stayed:.0f} 秒，"
-            f"記錄為進入貓砂盆（信心度 {cat_confidence:.2f}）"
+            f"[{current_date}] 貓砂盆內有東西連續停留 {stayed:.0f} 秒，"
+            f"記錄為進入貓砂盆（信心度 {present_confidence:.2f}）"
         )
         post_enter(iso_at(tracker.streak_started_at))
 
@@ -912,8 +1095,12 @@ while True:
                 f"{MIN_DWELL_SECONDS:.0f} 秒），不記錄；樣品：{path}"
             )
 
-    elif reject_reason is not None and tracker.debug_snapshot_allowed(current_time):
-        # 框被位置／大小條件擋掉（例如貓砂盆範圍框歪了就會一直 outside_box）
+    elif (
+        not present
+        and reject_reason is not None
+        and tracker.debug_snapshot_allowed(current_time)
+    ):
+        # YOLO 有框但被位置／大小擋掉（佔據偵測也沒看到東西時才存樣品）
         path = save_snapshot(
             annotated_frame,
             current_time,
@@ -936,10 +1123,11 @@ while True:
     # 更新給網頁用的即時狀態
     with live_status_lock:
         live_status.update({
-            "detected": cat_box is not None or reject_reason is not None,
+            "detected": present or reject_reason is not None,
             "catInBox": tracker.in_box,
             "stayingSeconds": staying,
-            "confidence": float(cat_confidence),
+            "confidence": float(present_confidence),
+            "motionRatio": float(motion_ratio),
             "lastSeenTimestamp": last_seen_timestamp,
             "cameraConnected": True,
             "cameraError": "",

@@ -16,6 +16,17 @@ rem   set "PET_PROCESS_FPS=10"
 rem GPU: auto uses NVIDIA CUDA if available, otherwise CPU
 set "PET_YOLO_DEVICE=auto"
 
+rem Detection mode:
+rem   any    = YOLO sees a cat OR the litter box area changes (default)
+rem   motion = only "something occupies the litter box" (no species needed)
+rem   yolo   = only when YOLO recognises a cat
+rem set "PET_DETECT_MODE=motion"
+
+rem Optional tweaks for the occupancy detector:
+rem set "PET_OCCUPANCY_ENTER=0.08"   inside ROI, 8% different from background = occupied
+rem set "PET_OCCUPANCY_DELTA=30"     pixel difference threshold (raise if IR noise triggers)
+rem set "PET_MIN_DWELL=3"            seconds it must stay before counting a visit
+
 rem Limit OpenMP threads so the two cameras do not fight over all CPU cores
 set "OMP_NUM_THREADS=2"
 
