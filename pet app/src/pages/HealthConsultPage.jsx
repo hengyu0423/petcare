@@ -123,7 +123,7 @@ const severityIconName = label => ({
 export default function HealthConsultPage() {
   const queryClient = useQueryClient()
 
-  const [selectedPet, setSelectedPet] =
+  const [pickedPet, setPickedPet] =
     useState(null)
   const [petOpen, setPetOpen] = useState(false) // 手機寵物抽屜
 
@@ -175,6 +175,9 @@ export default function HealthConsultPage() {
       return response.data.data
     }
   })
+
+  // 有寵物時預設選第一隻（與週報相同的推導式，不在 effect 裡 setState）
+  const selectedPet = pickedPet ?? pets[0] ?? null
 
 
   // ===================================================
@@ -487,6 +490,11 @@ export default function HealthConsultPage() {
   // ===================================================
 
   const getAge = birthDate => petAgeText(birthDate) || '年齡不明'
+
+  // 手機頂欄膠囊裡的一行寵物基本信息（品種 · 體重 · 年齡）
+  const petStatsLine = pet => pet
+    ? `${pet.breed || pet.species}${pet.weight ? ` · ${pet.weight} kg` : ''}${pet.birth_date ? ` · ${getAge(pet.birth_date)}` : ''}`
+    : ''
 
 
   // 健康諮詢的系統提示（送出新問題、重新編寫提問都用同一份）
@@ -861,7 +869,7 @@ export default function HealthConsultPage() {
               <button
                 key={pet.id}
                 onClick={() => {
-                  setSelectedPet(pet)
+                  setPickedPet(pet)
                   showConsult()
                   setPetOpen(false)
                 }}
@@ -920,8 +928,24 @@ export default function HealthConsultPage() {
                 : null
           }
           name={view === 'emotion' ? 'AI 心情辨識' : selectedPet?.name}
-          sub={view === 'emotion' ? '拍照分析毛孩情緒' : selectedPet ? (selectedPet.breed || selectedPet.species) : ''}
+          sub={view === 'emotion' ? '拍照分析毛孩情緒' : petStatsLine(selectedPet)}
           onOpen={() => setPetOpen(true)}
+          trailing={
+            view === 'consult' && selectedPet && displayMessages.length > 0 ? (
+              <button
+                type="button"
+                onClick={() => {
+                  if (confirm('確定清除所有對話紀錄？')) {
+                    clearHistory.mutate(selectedPet.id)
+                  }
+                }}
+                aria-label="清除紀錄"
+                className="shrink-0 rounded-xl p-2 text-ink-soft transition-colors hover:bg-warm hover:text-clay active:bg-warm-deep"
+              >
+                <LineIcon name="trash" size={16} />
+              </button>
+            ) : null
+          }
         />
 
         {view === 'emotion' ? (
@@ -952,21 +976,19 @@ export default function HealthConsultPage() {
           </div>
         ) : (
           <>
-            {/* 寵物 Header */}
-            <div className="flex shrink-0 items-center gap-3 border-b border-sand bg-plate px-4 py-3 sm:px-6">
+            {/* 寵物 Header：僅平板以上顯示；手機的品種·體重·年齡與清除紀錄都在頂欄膠囊裡 */}
+            <div className="hidden md:flex shrink-0 items-center gap-3 border-b border-sand bg-plate px-6 py-3">
               <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-pine-800 text-honey">
                 <PetIcon species={selectedPet.species} breed={selectedPet.breed} size={30} className="h-[30px] w-[30px]" />
               </span>
               <div className="min-w-0">
                 <p className="text-sm font-bold text-pine-900">{selectedPet.name}</p>
                 <p className="truncate text-xs text-ink-soft">
-                  {selectedPet.breed || selectedPet.species}
-                  {selectedPet.weight ? ` · ${selectedPet.weight} kg` : ''}
-                  {selectedPet.birth_date ? ` · ${getAge(selectedPet.birth_date)}` : ''}
+                  {petStatsLine(selectedPet)}
                 </p>
               </div>
               <div className="ml-auto flex items-center gap-3">
-                <span className="hidden rounded-full bg-pine-50 px-2.5 py-1 text-xs font-bold text-pine-700 sm:inline">
+                <span className="rounded-full bg-pine-50 px-2.5 py-1 text-xs font-bold text-pine-700">
                   Powered by Groq
                 </span>
                 {displayMessages.length > 0 && (

@@ -64,7 +64,7 @@ export default function QuickPrompts({
 
   const tabClass = isActive =>
     compact
-      ? `inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-bold transition-colors disabled:opacity-50 ${
+      ? `inline-flex shrink-0 items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-bold transition-colors disabled:opacity-50 ${
           isActive
             ? 'border-pine-700/40 bg-pine-800 text-warm'
             : 'border-sand bg-plate text-ink-soft hover:border-pine-700/30 hover:bg-warm hover:text-pine-700'
@@ -76,14 +76,14 @@ export default function QuickPrompts({
         }`
 
   const promptClass = compact
-    ? 'rounded-full border border-sand bg-plate px-3 py-1 text-xs font-semibold text-pine-800 transition-colors hover:border-pine-700/30 hover:bg-warm disabled:opacity-50'
+    ? 'shrink-0 rounded-full border border-sand bg-plate px-3 py-1 text-xs font-semibold text-pine-800 transition-colors hover:border-pine-700/30 hover:bg-warm disabled:opacity-50'
     : 'rounded-full border border-sand bg-plate px-4 py-2 text-sm font-semibold text-pine-800 transition-colors hover:border-pine-700/30 hover:bg-warm disabled:opacity-50'
 
   return (
     <div className={compact ? 'mb-3' : ''}>
-      {/* 類別 */}
+      {/* 類別：手機（compact）單列橫向捲動，不吃掉聊天區高度 */}
       {categories.length > 1 && (
-        <div className={`flex flex-wrap gap-2 ${compact ? 'mb-2' : 'mb-4 justify-center'}`}>
+        <div className={`flex gap-2 ${compact ? 'mb-2 overflow-x-auto no-scrollbar md:flex-wrap' : 'mb-4 flex-wrap justify-center'}`}>
           {categories.map(category => {
             const isActive = active?.id === category.id
 
@@ -105,9 +105,9 @@ export default function QuickPrompts({
         </div>
       )}
 
-      {/* 該類別的問題 */}
+      {/* 該類別的問題：手機（compact）同樣收成一列橫向捲動 */}
       {active && (
-        <div className={`flex flex-wrap gap-2 ${compact ? 'max-h-40 overflow-y-auto' : 'justify-center'}`}>
+        <div className={`flex gap-2 ${compact ? 'pb-1 overflow-x-auto no-scrollbar md:flex-wrap md:max-h-40 md:overflow-y-auto' : 'flex-wrap justify-center'}`}>
           {active.prompts.map(prompt => (
             <button
               key={prompt.label + prompt.text}

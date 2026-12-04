@@ -151,6 +151,13 @@ function asRows(value) {
   return Object.values(value).filter(v => v && typeof v === 'object' && !Array.isArray(v))
 }
 
+// 讀取失敗只重試固定 4 次（5s、10s、20s、40s 退避），之後就放棄——
+// 沒有定期輪詢，不會像無限回圈那樣一直消耗 API 額度。
+// 之後使用者切回頁面或重新整理，會照常重新抓取。
+const ERROR_RETRY_COUNT = 4
+const ERROR_RETRY_DELAY = attemptIndex =>
+  Math.min(5000 * 2 ** attemptIndex, 40_000)
+
 function deriveReminders(records, today) {
   const items = (records || [])
     .map(r => {
@@ -245,7 +252,10 @@ export default function DashboardPage() {
         return asRows(days)
       },
       enabled: !!pet.id,
-      staleTime: 60_000
+      staleTime: 60_000,
+      // 失敗時最多重試 4 次（退避 5s～40s）後就放棄，不造成無限請求
+      retry: ERROR_RETRY_COUNT,
+      retryDelay: ERROR_RETRY_DELAY
     }))
   })
 
@@ -257,7 +267,9 @@ export default function DashboardPage() {
         return asRows(res.data?.data)
       },
       enabled: !!pet.id,
-      staleTime: 60_000
+      staleTime: 60_000,
+      retry: ERROR_RETRY_COUNT,
+      retryDelay: ERROR_RETRY_DELAY
     }))
   })
 

@@ -91,8 +91,8 @@ const MarkdownReport = ({ text }) => (
 )
 
 export default function WeeklyReportPage() {
-  const [selectedPet, setSelectedPet] = useState(null)
-  const [petOpen, setPetOpen] = useState(true) // 一開始沒選寵物，所以先展開
+  const [pickedPet, setPickedPet] = useState(null)
+  const [petOpen, setPetOpen] = useState(false) // 手機寵物抽屜：不再進入頁面就展開
   const [weekStart, setWeekStart] = useState(getMonday(new Date()))
   const [report, setReport] = useState('')
   const [loading, setLoading] = useState(false)
@@ -104,6 +104,9 @@ export default function WeeklyReportPage() {
     queryKey: ['pets'],
     queryFn: () => api.get('/pets').then(r => r.data.data || [])
   })
+
+  // 有寵物時預設選第一隻，不必先到選擇頁（推導代替在 effect 裡 setState）
+  const selectedPet = pickedPet ?? pets[0] ?? null
 
   const {
     data: reports = [],
@@ -173,7 +176,7 @@ export default function WeeklyReportPage() {
     setError('')
   }
   const changePet = pet => {
-    setSelectedPet(pet)
+    setPickedPet(pet)
     setPetOpen(false)
     setWeekStart(getMonday(new Date()))
     setReport('')
@@ -217,7 +220,6 @@ export default function WeeklyReportPage() {
         <PetPickerBar
           icon={selectedPet ? <PetIcon species={selectedPet.species} breed={selectedPet.breed} size={28} className="h-7 w-7 shrink-0" /> : null}
           name={selectedPet?.name}
-          sub={selectedPet ? (selectedPet.breed || selectedPet.species) : ''}
           onOpen={() => setPetOpen(true)}
         />
 

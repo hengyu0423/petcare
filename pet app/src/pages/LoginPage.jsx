@@ -3,11 +3,13 @@ import { Link, useNavigate } from 'react-router-dom'
 import { api } from '../lib/api'
 import { useAuthStore } from '../store/authStore'
 import BrandPanel from '../components/brand/BrandPanel'
+import OnboardingModal from '../components/onboarding/OnboardingModal'
 
 export default function LoginPage() {
   const [form, setForm] = useState({ email: '', password: '' })
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(false)
+  const [showGuide, setShowGuide] = useState(false)
   const { setAuth } = useAuthStore()
   const navigate = useNavigate()
 
@@ -111,11 +113,25 @@ export default function LoginPage() {
                   立即註冊
                 </Link>
               </p>
+
+              <button
+                type="button"
+                onClick={() => setShowGuide(true)}
+                className="mt-4 block w-full text-center text-xs font-bold text-pine-700 underline decoration-honey decoration-2 underline-offset-4 transition-colors hover:text-pine-900"
+              >
+                第一次使用？看 1 分鐘新手導覽
+              </button>
             </div>
           </div>
 
         </div>
       </div>
+
+      {showGuide && (
+        <OnboardingModal
+          onClose={() => setShowGuide(false)}
+        />
+      )}
     </div>
   )
 }

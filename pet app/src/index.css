@@ -602,3 +602,81 @@
   .pa--idle, .pa--typing, .pa-open, .pa-closed { animation: none; }
   .pa-closed { opacity: 0; }
 }
+
+/* ============================================================
+   新手導覽（Onboarding）動畫
+   ============================================================ */
+@keyframes onboarding-fade-slide {
+  from { opacity: 0; transform: translateY(10px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+@keyframes onboarding-float {
+  0%, 100% { transform: translateY(0); }
+  50%      { transform: translateY(-6px); }
+}
+@keyframes onboarding-pop {
+  0%   { opacity: 0; transform: scale(0.92) translateY(6px); }
+  60%  { opacity: 1; transform: scale(1.02) translateY(0); }
+  100% { opacity: 1; transform: scale(1) translateY(0); }
+}
+@keyframes onboarding-cursor {
+  0%, 100% { transform: translate(0, 0); }
+  35%, 60% { transform: translate(-18px, -22px); }
+}
+@keyframes onboarding-pulse-ring {
+  0%   { transform: scale(0.85); opacity: 0.75; }
+  70%  { transform: scale(1.35); opacity: 0; }
+  100% { transform: scale(1.35); opacity: 0; }
+}
+@keyframes onboarding-scan {
+  0%   { top: 8%; opacity: 0; }
+  10%  { opacity: 0.9; }
+  90%  { opacity: 0.9; }
+  100% { top: 92%; opacity: 0; }
+}
+@keyframes onboarding-grow {
+  from { transform: scaleY(0.12); }
+  to   { transform: scaleY(1); }
+}
+@keyframes onboarding-chat-in {
+  0%        { opacity: 0; transform: translateY(8px); }
+  12%, 86%  { opacity: 1; transform: translateY(0); }
+  100%      { opacity: 0; transform: translateY(4px); }
+}
+@keyframes onboarding-typing {
+  0%, 60%, 100% { opacity: 0.3; transform: translateY(0); }
+  30%           { opacity: 1; transform: translateY(-2px); }
+}
+
+.onboarding-preview-enter { animation: onboarding-fade-slide 0.38s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+.onboarding-float { animation: onboarding-float 3.2s ease-in-out infinite; }
+.onboarding-pop { animation: onboarding-pop 0.5s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+.onboarding-cursor { animation: onboarding-cursor 2.6s ease-in-out infinite; }
+.onboarding-pulse-ring { animation: onboarding-pulse-ring 1.9s ease-out infinite; pointer-events: none; }
+.onboarding-scan { animation: onboarding-scan 3.4s linear infinite; }
+.onboarding-grow { animation: onboarding-grow 0.7s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+.onboarding-chat-in { animation: onboarding-chat-in 6s ease-in-out infinite; }
+.onboarding-typing { animation: onboarding-typing 1.2s ease-in-out infinite; }
+
+/* 箭頭指引：目標保持明亮，其餘區塊變暗 */
+.onboarding-spotlight {
+  position: relative;
+  z-index: 20;
+  border-radius: 0.75rem;
+  box-shadow:
+    0 0 0 3px rgba(245, 192, 74, 0.95),
+    0 0 20px 5px rgba(245, 192, 74, 0.35),
+    0 0 0 9999px rgba(20, 40, 28, 0.42);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .onboarding-preview-enter,
+  .onboarding-float,
+  .onboarding-pop,
+  .onboarding-cursor,
+  .onboarding-pulse-ring,
+  .onboarding-scan,
+  .onboarding-grow,
+  .onboarding-chat-in,
+  .onboarding-typing { animation: none; }
+}

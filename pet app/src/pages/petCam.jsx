@@ -506,7 +506,7 @@ export default function PetCam({ cameraId: cameraIdProp } = {}) {
                 )}
                 <p className="text-xs leading-relaxed text-paper/85">
                   {camera.kind === 'litter'
-                    ? '貓砂盆攝影機：以 YOLO 偵測貓咪是否進入貓砂盆範圍，並自動記錄如廁次數與時間'
+                    ? '貓砂盆攝影機：偵測貓砂盆範圍內是否有東西進入，並自動記錄如廁次數與時間'
                     : '以攝影機為單位獨立運作，依 YOLO 偵測之姿態與活動量推估行為狀態'}
                 </p>
               </div>

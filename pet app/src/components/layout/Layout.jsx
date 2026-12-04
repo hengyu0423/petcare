@@ -1,9 +1,12 @@
-import { lazy, Suspense, useEffect, useState } from 'react'
+import { lazy, Suspense, useCallback, useEffect, useMemo, useState } from 'react'
 import { Outlet, NavLink, useLocation, useNavigate } from 'react-router-dom'
 import { useAuthStore } from '../../store/authStore'
 import NotificationBell from '../notifications/NotificationBell'
 import RouteBoundary from '../ui/RouteBoundary'
 import MascotCat from '../brand/MascotCat'
+import OnboardingModal from '../onboarding/OnboardingModal'
+import { MobileHeaderSlotContext } from './mobileHeaderSlot'
+import { hasSeenOnboarding, markOnboardingSeen } from '../../lib/onboarding'
 
 // AI 小助手（約 1,300 行）不是首屏需要的，延後載入；沒載入好前就先不顯示
 const AssistantWidget = lazy(() => import('../assistant/AssistantWidget'))
@@ -66,6 +69,13 @@ const Icon = {
       <path d="M13 12h7M17 8.5 20.5 12 17 15.5" />
     </>
   ),
+  help: (
+    <>
+      <circle cx="12" cy="12" r="9" />
+      <path d="M9.6 9.2a2.5 2.5 0 0 1 4.9.6c0 1.7-2.5 1.9-2.5 3.6" />
+      <path d="M12 17h.01" />
+    </>
+  ),
   close: <path d="M6 6l12 12M18 6L6 18" />,
   menu: <path d="M4 6.5h16M4 12h16M4 17.5h16" />
 }
@@ -124,8 +134,17 @@ export default function Layout() {
   const navigate = useNavigate()
   const { pathname } = useLocation()
   const [open, setOpen] = useState(false) // 手機側邊欄開關（電腦版無作用）
+  const [showGuide, setShowGuide] = useState(() => !hasSeenOnboarding(user))
+  const [mobilePetPicker, setMobilePetPicker] = useState(null) // 手機頂欄的寵物切換鈕（由頁面註冊）
+  const mobileSlotValue = useMemo(() => ({ setPetPicker: setMobilePetPicker }), [])
 
   const close = () => setOpen(false)
+
+  // 第一次登入自動顯示；按跳過或看完都算看過，之後可從側邊欄重開
+  const closeGuide = useCallback(() => {
+    markOnboardingSeen(user)
+    setShowGuide(false)
+  }, [user])
 
   const handleLogout = () => {
     close()
@@ -224,8 +243,18 @@ export default function Layout() {
           ))}
         </nav>
 
-        {/* 登出 */}
-        <div className="border-t border-hair p-3">
+        {/* 使用教學 + 登出 */}
+        <div className="space-y-0.5 border-t border-hair p-3">
+          <button
+            onClick={() => {
+              close()
+              setShowGuide(true)
+            }}
+            className="flex w-full items-center gap-2.5 rounded-2xl px-3 py-2.5 text-sm font-semibold text-pine-700 transition-colors hover:bg-warm hover:text-pine-900"
+          >
+            <SvgIcon>{Icon.help}</SvgIcon>
+            使用教學
+          </button>
           <button
             onClick={handleLogout}
             className="flex w-full items-center gap-2.5 rounded-2xl px-3 py-2.5 text-sm font-semibold text-clay transition-colors hover:bg-clay-50 hover:text-clay-700"
@@ -237,9 +266,10 @@ export default function Layout() {
       </aside>
 
       {/* Main */}
+      <MobileHeaderSlotContext.Provider value={mobileSlotValue}>
       <div className="flex min-w-0 flex-1 flex-col">
 
-        {/* 手機頂部列：漢堡鈕 + Logo + 通知鈴鐺（電腦版隱藏） */}
+        {/* 手機頂部列：漢堡鈕 + 寵物切換鈕（有寵物情境的頁面）或 Logo + 通知鈴鐺（電腦版隱藏） */}
         <header className="box-content flex h-14 shrink-0 items-center gap-2 border-b border-sand bg-plate px-3 pt-[env(safe-area-inset-top)] md:hidden">
           <button
             onClick={() => setOpen(true)}
@@ -250,9 +280,7 @@ export default function Layout() {
           >
             <SvgIcon size={22} strokeWidth={2}>{Icon.menu}</SvgIcon>
           </button>
-          <div className="flex-1">
-            <Logo />
-          </div>
+          <div className="min-w-0 flex-1">{mobilePetPicker || <Logo />}</div>
           <NotificationBell />
         </header>
 
@@ -262,11 +290,20 @@ export default function Layout() {
           </RouteBoundary>
         </main>
       </div>
+      </MobileHeaderSlotContext.Provider>
 
       {/* 右下角 AI 小助理（健康諮詢頁除外） */}
       <Suspense fallback={null}>
         <AssistantWidget />
       </Suspense>
+
+      {/* 第一次登入的新手導覽；可從側邊欄「使用教學」重開 */}
+      {showGuide && (
+        <OnboardingModal
+          onClose={closeGuide}
+          userName={user?.name}
+        />
+      )}
 
     </div>
   )
