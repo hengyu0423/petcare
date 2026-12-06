@@ -46,8 +46,8 @@ const RULES = [
       '會刺激神經與心血管，可能嘔吐、亢奮、心律不整，嚴重時抽搐。可可含量越高風險越大。',
     suggestion: '不要餵食；巧克力甜點、巧克力醬、奶茶也一樣。误食建議盡快聯繫獸醫。',
     patterns: [
-      /巧克力|可可|可可粉/,
-      /咖啡|咖啡因|抹茶|烏龍茶|綠茶|紅茶|奶茶|可樂/,
+      /巧克力|可可|可可粉|咖啡因/,
+      /咖啡|抹茶|奶茶|可樂|茶/,
       /\bchocolate|cocoa|coffee|caffeine|matcha|espresso|cola\b|\btea\b/i
     ]
   },
@@ -195,12 +195,16 @@ const RULES = [
     title: '酪梨與柑橘類建議避免',
     reason:
       '酪梨含酪梨素且油脂高，容易引起腸胃不適，高脂飲食也是胰臟炎的風險因子；' +
-      '柑橘皮與精油會刺激腸胃與呼吸道，貓對精油代謝能力差。',
-    suggestion: '不要餵酪梨果肉與柑橘類，含柑橘精油的清潔用品也要讓貓避開。',
+      '柑橘類（柳丁、橘子、橙子、 Lemon 等）的皮與精油會刺激腸胃與呼吸道，貓對精油代謝能力差。',
+    suggestion:
+      '不要餵酪梨果肉與柑橘類水果，含柑橘精油的清潔用品也要讓貓避開。' +
+      '同一種水果 AI 可能辨識成不同名字（柳丁／橘子／橙子），規則都涵蓋。',
     requireAck: false,
     patterns: [
-      /酪梨|牛油果|柑橘|柳橙|橙子|檸檬|柚子|橘子皮|橙皮/,
-      /avocado|citrus|orange peel|lemon|grapefruit/i
+      // 中文：單字比對，涵蓋 柳丁／橘子／桔子／蜜柑／金桔／柳橙／橙子／柑橘／葡萄柚…
+      /酪梨|牛油果|柑橘|柳橙|柳丁|橙|橘|桔|柑|檸檬|萊姆|莱姆|柚/,
+      // 英文：含 tangerine／mandarin／clementine 等變體
+      /avocado|citrus|orange|tangerine|mandarin|clementine|satsuma|lemon|lime\b|grapefruit|pomelo/i
     ]
   },
 
