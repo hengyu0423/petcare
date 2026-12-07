@@ -16,7 +16,6 @@ const inputCls =
   'w-full border border-sand rounded-xl px-3 py-2 text-sm bg-cream text-ink placeholder:text-ink-soft focus:outline-none focus:ring-2 focus:ring-pine-700/35 focus:border-pine-700/40 focus:bg-plate transition-all'
 
 const BAND_FILL = { young: '#eaf1f4', adult: '#eef3ec', senior: '#fdf3e3' }
-const HISTORY_PREVIEW = 6
 
 const errorText = err => err?.response?.data?.error || '儲存失敗，請稍後再試'
 
@@ -43,7 +42,6 @@ export default function WeightCard({ pet }) {
   const birthDate = pet.birth_date ? String(pet.birth_date).slice(0, 10) : null
 
   const [mode, setMode] = useState('date')
-  const [showAll, setShowAll] = useState(false)
   const [form, setForm] = useState({ weight: '', date: today, note: '' })
 
   const { data: records = [], isLoading } = useQuery({
@@ -91,7 +89,6 @@ export default function WeightCard({ pet }) {
     const prev = arr[i + 1]
     return { ...r, diff: prev ? Math.round((r.weight - prev.weight) * 100) / 100 : null }
   })
-  const visibleHistory = showAll ? history : history.slice(0, HISTORY_PREVIEW)
 
   const submit = e => {
     e.preventDefault()
@@ -296,12 +293,30 @@ export default function WeightCard({ pet }) {
         </p>
       </form>
 
-      {/* 歷史紀錄 */}
+      {/* 歷史紀錄：圖表已經呈現趨勢，預設收合，需要查看或刪除時再點開 */}
       {history.length > 0 && (
-        <div className="mt-4">
-          <p className="mb-1 text-xs font-semibold text-ink-soft">歷史紀錄</p>
-          <ul className="divide-y divide-hair">
-            {visibleHistory.map(r => (
+        <details className="group mt-4 border-t border-hair pt-3">
+          <summary className="flex cursor-pointer select-none list-none items-center gap-2 rounded-lg py-1 text-xs font-semibold text-ink-soft transition-colors hover:text-pine-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-pine-700/35 [&::-webkit-details-marker]:hidden">
+            <span>歷史紀錄</span>
+            <span className="rounded-full bg-cream px-1.5 py-0.5 text-[11px] font-bold tabular-nums text-ink-soft">
+              {history.length} 筆
+            </span>
+            <span className="ml-auto text-[11px] font-normal text-ink-soft/70 group-open:hidden">點開查看</span>
+            <svg
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              aria-hidden="true"
+              className="h-4 w-4 shrink-0 transition-transform duration-200 group-open:rotate-180"
+            >
+              <path d="m6 9 6 6 6-6" />
+            </svg>
+          </summary>
+          <ul className="mt-1 divide-y divide-hair">
+            {history.map(r => (
               <li key={r.id} className="flex items-center gap-3 py-2 text-sm">
                 <span className="w-24 shrink-0 text-xs tabular-nums text-ink-soft">{r.measured_on}</span>
                 <span className="font-semibold tabular-nums text-pine-900">{formatKg(r.weight)} kg</span>
@@ -325,19 +340,10 @@ export default function WeightCard({ pet }) {
               </li>
             ))}
           </ul>
-          {history.length > HISTORY_PREVIEW && (
-            <button
-              type="button"
-              onClick={() => setShowAll(v => !v)}
-              className="mt-1 text-xs font-semibold text-pine-700 hover:underline"
-            >
-              {showAll ? '收合' : `顯示全部 ${history.length} 筆`}
-            </button>
-          )}
           {removeWeight.isError && (
             <p role="alert" className="mt-1 text-xs text-clay">刪除失敗，請稍後再試</p>
           )}
-        </div>
+        </details>
       )}
     </section>
   )
